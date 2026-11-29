@@ -1,39 +1,21 @@
-本固件适配斐讯 N1 旁路由模式，追求轻量，不具备 PPPoE、WiFi 相关功能。<br>
-固件仅包含默认皮肤以及下列 luci-app：<br>
-[luci-app-amlogic](https://github.com/ophub/luci-app-amlogic)：系统更新、文件传输、CPU 调频等<br>
-[luci-app-passwall](https://github.com/Openwrt-Passwall/openwrt-passwall)：科学上网<br>
-[luci-app-podman](https://github.com/Zerogiven-OpenWRT-Packages/luci-app-podman)：容器管理<br>
-luci-app-samba4：存储共享
+# 斐讯 N1 旁路网关
 
+本固件用于 ROS 主路由内网。N1 通过 `eth0` 接入主路由，并提供 2.4 GHz 无线接入点。
 
----
+### 🚀 首次启动
 
-### 🚀 本版本自定义特性
-为了满足高性能需求，本固件已完成以下底层优化：
-* **存储扩容**：根文件系统（Rootfs）已由默认值扩容至 **1024 MB**，为后续安装复杂插件留足空间。
-* **网络预设**：
-    * [cite_start]**默认后台 IP**：`192.168.101.2` [cite: 2]
-    * [cite_start]**默认网关**：`192.168.101.1` [cite: 2]
-
----
+* **Rootfs** 分区大小为 **960 MB**，文件系统为 Btrfs。
+* **管理地址**为 `192.168.101.2/24`，默认网关和 DNS 均指向 ROS 主路由 `192.168.101.1`。
+* **初始 Wi-Fi** 已启用，SSID 为 `N1-2.4G`，密码为 `12345678`。AP 绑定到 `lan`，通过 `br-lan` 与 `eth0` 桥接。刷机后可在 LuCI 的「网络 → 无线」中修改 SSID 和密码。
 
 ### 📦 插件清单
-目前固件仅物理预装了以下底层控制插件：
-* [luci-app-amlogic](https://github.com/ophub/luci-app-amlogic)：负责系统更新、CPU 频率调整、存储管理及文件传输。
 
----
+* **luci-app-amlogic** 提供固件更新、CPU 调频及文件传输。[插件主页](https://github.com/ophub/luci-app-amlogic)
+* **luci-i18n-diskman-zh-cn** 随包安装 DiskMan，提供中文磁盘与分区管理界面。
 
 ### 🛠️ 自定义与维护路径
-如果你需要进一步调整固件配置，请参考以下代码位置：
 
-#### 1. 插件增减控制
-修改文件：`armsr/armv8/N1/.config`
-* 若要禁用特定插件：找到对应项将 `=y` 改为 `=n`：`CONFIG_PACKAGE_luci-app-passwall=n` `CONFIG_PACKAGE_luci-app-podman=n` `CONFIG_PACKAGE_luci-app-samba4=n`
-* 本固件已默认精简：`passwall`、`podman`、`samba4`。
-
-#### 2. 源码拉取逻辑
-修改文件：`armsr/armv8/diy/diy.sh`
-* 本版本已优化：仅保留 `amlogic` 源码克隆逻辑，修复了因路径不存在导致的编译中断问题。
-* 删除：`git clone https://github.com/Openwrt-Passwall/openwrt-passwall --depth=1 clone/passwall`
-* 删除：`git clone https://github.com/Zerogiven-OpenWRT-Packages/luci-app-podman --depth=1 feeds/luci/applications/luci-app-podman`
-* 修改：`cp -rf clone/amlogic/luci-app-amlogic clone/passwall/luci-app-passwall feeds/luci/applications/`改为`cp -rf clone/amlogic/luci-app-amlogic feeds/luci/applications/`
+* 调整预装包及内核模块请修改 [N1 构建配置](.config)。当前配置关闭了 PassWall、Podman、Samba4 和 Dockerman 的 LuCI 插件。
+* 调整管理地址、网桥或初始 Wi-Fi 请修改 [network](files/etc/config/network) 和 [wireless](files/etc/config/wireless)。
+* 调整 Rootfs 大小及内核 Wi-Fi 打包开关请修改 [N1 打包脚本](mk_s905d_n1.sh)。
+* Amlogic 插件源码由 [diy.sh](../diy/diy.sh) 在构建时引入。

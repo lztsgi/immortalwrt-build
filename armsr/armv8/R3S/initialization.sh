@@ -32,8 +32,14 @@ ENABLE_DHCP_SERVER=0
 
 # ================= Firewall =================
 
-uci set firewall.@zone[1].input='ACCEPT'
-uci commit firewall
+# Allow management from the ROS LAN. Close a previously opened WAN on PPPoE.
+if [ "$ENABLE_PPPOE" -eq 0 ]; then
+    uci set 'firewall.@zone[1].input=ACCEPT'
+    uci commit firewall
+elif [ "$(uci -q get 'firewall.@zone[1].input')" = 'ACCEPT' ]; then
+    uci set 'firewall.@zone[1].input=REJECT'
+    uci commit firewall
+fi
 
 
 # ================= Network =================
@@ -87,10 +93,19 @@ uci commit dhcp
 uci set system.@system[0].cronloglevel='9'
 uci commit system
 
-grep -q '^tcp_bbr$' /etc/modules.d/99-bbr 2>/dev/null || echo 'tcp_bbr' > /etc/modules.d/99-bbr
-grep -q '^net.core.default_qdisc=' /etc/sysctl.conf 2>/dev/null || echo 'net.core.default_qdisc=fq_codel' >> /etc/sysctl.conf
-grep -q '^net.ipv4.tcp_congestion_control=' /etc/sysctl.conf 2>/dev/null || echo 'net.ipv4.tcp_congestion_control=bbr' >> /etc/sysctl.conf
-sysctl -p >/dev/null 2>&1 || true
+# Older images appended these defaults to sysctl.conf, which is loaded last.
+if grep -Fxq 'net.core.default_qdisc=fq_codel' /etc/sysctl.conf 2>/dev/null &&
+   grep -Fxq 'net.ipv4.tcp_congestion_control=bbr' /etc/sysctl.conf; then
+    sed -i -e '/^net\.core\.default_qdisc=fq_codel$/d' \
+           -e '/^net\.ipv4\.tcp_congestion_control=bbr$/d' /etc/sysctl.conf
+fi
+
+# kmod-tcp-bbr loads the module. Apply our pacing queue after 12-tcp-bbr.conf.
+cat > /etc/sysctl.d/99-bbr.conf <<'EOF'
+net.core.default_qdisc=fq
+net.ipv4.tcp_congestion_control=bbr
+EOF
+sysctl -p /etc/sysctl.d/99-bbr.conf >/dev/null
 
 
 # ================= Self cleanup =================
