@@ -82,6 +82,7 @@ jobs:
       run: |
         chmod +x amlogic/n1/diy/diy.sh
         cd openwrt
+        echo 'src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main' >> feeds.conf.default
         ./scripts/feeds update -a
         $GITHUB_WORKSPACE/amlogic/n1/diy/diy.sh
         ./scripts/feeds update -a
@@ -123,6 +124,18 @@ jobs:
         cd openwrt
         echo -e "$(nproc) thread compile"
         make -j$(( $(nproc) + 1 )) || make -j1 V=s
+
+    - name: Verify Nikki and stable Mihomo
+      working-directory: ./openwrt
+      run: |
+        awk '$2 == "-" {print $1}' bin/targets/armsr/armv8/*.manifest > "$RUNNER_TEMP/n1-installed.txt"
+        for pkg in nikki luci-app-nikki luci-i18n-nikki-zh-cn mihomo-meta; do
+          grep -Fxq "$pkg" "$RUNNER_TEMP/n1-installed.txt" || { echo "Missing $pkg" >&2; exit 1; }
+        done
+        if grep -Fxq mihomo-alpha "$RUNNER_TEMP/n1-installed.txt"; then
+          echo "Unexpected mihomo-alpha" >&2
+          exit 1
+        fi
 
     - name: Package N1 firmware
       uses: unifreq/openwrt_packit@master
