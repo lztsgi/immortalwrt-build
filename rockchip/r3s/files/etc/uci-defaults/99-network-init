@@ -1,0 +1,83 @@
+#!/bin/sh
+
+find_section() {
+    uci -q show "$1" | awk -F= -v type="$2" -v name="'$3'" '
+        $2 == type { sections[$1] = 1 }
+        $2 == name && sub(/\.name$/, "", $1) && ($1 in sections) {
+            print $1
+            exit
+        }
+    '
+}
+
+network_device() {
+    device=$(find_section network device "$1")
+    if [ -z "$device" ]; then
+        section=$(uci add network device) || return 1
+        device="network.$section"
+        uci set "$device.name=$1" || return 1
+    fi
+    printf '%s\n' "$device"
+}
+
+if [ -f /tmp/.r3s_fresh_install ]; then
+    WAN_IFACE=eth0
+    LAN_IFACE=eth1
+    wan_zone=$(find_section firewall zone wan)
+    [ -n "$wan_zone" ] || exit 1
+
+    bridge=$(network_device br-lan) || exit 1
+    uci set "$bridge.type=bridge" || exit 1
+    uci -q delete "$bridge.ports"
+    uci add_list "$bridge.ports=$LAN_IFACE" || exit 1
+
+    serial=$(tr -d '\0\r\n ' 2>/dev/null < /proc/device-tree/serial-number || true)
+    if [ -z "$serial" ]; then
+        serial=$(awk '/^Serial[[:space:]]*:/ {print $NF; exit}' /proc/cpuinfo 2>/dev/null || true)
+    fi
+    if [ -n "$serial" ]; then
+        wan_mac=$(printf '%s-eth0' "$serial" | sha256sum | sed -E 's/^(..)(..)(..)(..)(..).*/02:\1:\2:\3:\4:\5/')
+        lan_mac=$(printf '%s-eth1' "$serial" | sha256sum | sed -E 's/^(..)(..)(..)(..)(..).*/06:\1:\2:\3:\4:\5/')
+        wan_device=$(network_device "$WAN_IFACE") || exit 1
+        lan_device=$(network_device "$LAN_IFACE") || exit 1
+        uci set "$wan_device.macaddr=$wan_mac" || exit 1
+        uci set "$lan_device.macaddr=$lan_mac" || exit 1
+        uci set "$bridge.macaddr=$lan_mac" || exit 1
+    fi
+
+    uci -q delete network.wan6
+    uci set network.wan=interface || exit 1
+    uci -q delete network.wan.ifname
+    uci -q delete network.wan.type
+    uci -q delete network.wan.macaddr
+    uci set "network.wan.device=$WAN_IFACE" || exit 1
+    uci set network.wan.proto=dhcp || exit 1
+
+    uci set network.lan=interface || exit 1
+    uci -q delete network.lan.ifname
+    uci -q delete network.lan.type
+    uci -q delete network.lan.macaddr
+    uci set network.lan.device=br-lan || exit 1
+    uci set network.lan.proto=static || exit 1
+    uci set network.lan.ipaddr=192.168.10.1 || exit 1
+    uci set network.lan.netmask=255.255.255.0 || exit 1
+    uci set dhcp.lan.ignore=0 || exit 1
+
+    # 仅全新安装放行 WAN 入站，便于在上级路由下完成初始设置。
+    uci set "$wan_zone.input=ACCEPT" || exit 1
+
+    uci commit network && uci commit dhcp && uci commit firewall || exit 1
+    rm -f /tmp/.r3s_fresh_install
+fi
+
+if [ -z "$(uci -q get 'system.@system[0].cronloglevel')" ]; then
+    uci set 'system.@system[0].cronloglevel=9' || exit 1
+    uci commit system || exit 1
+fi
+
+# sysctl.conf 在 sysctl.d 之后加载，移除旧镜像留下的 fq_codel 默认值。
+if grep -Fxq 'net.core.default_qdisc=fq_codel' /etc/sysctl.conf 2>/dev/null; then
+    sed -i '/^net\.core\.default_qdisc=fq_codel$/d' /etc/sysctl.conf || exit 1
+fi
+
+exit 0

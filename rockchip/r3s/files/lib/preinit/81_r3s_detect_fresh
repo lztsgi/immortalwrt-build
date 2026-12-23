@@ -1,0 +1,7 @@
+#!/bin/sh
+
+r3s_detect_fresh() {
+    [ ! -f /etc/config/network ] && touch /tmp/.r3s_fresh_install
+}
+
+boot_hook_add preinit_main r3s_detect_fresh

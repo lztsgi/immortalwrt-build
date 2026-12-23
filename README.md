@@ -42,9 +42,9 @@
 
 ## 二、NanoPi R3S
 
-Rockchip RK356X 双网口主路由固件（默认 `eth0` WAN DHCP、`eth1` LAN `192.168.10.1`、带 BBR，支持手动调整根分区大小）。
+Rockchip RK3566 双网口主路由固件，默认使用官方最新稳定版 ImageBuilder。提供 SquashFS 和 ext4 镜像，根分区默认 **2048 MiB**。镜像预装 Nikki 并保留签名软件源。全新安装时，能读取硬件序列号便生成固定 MAC 地址。用作主路由时，请在接入公网前设置密码，并将 WAN 入站改为 `REJECT`。
 
-- [R3S 设备说明](rockchip/r3s/README.md) · [构建配置](rockchip/r3s/.config) · [构建工作流](.github/workflows/R3S.yml)
+- [R3S 设备说明](rockchip/r3s/README.md) · [构建配置](rockchip/r3s/build.env) · [构建工作流](.github/workflows/R3S.yml)
 
 ---
 

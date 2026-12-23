@@ -1,17 +1,16 @@
 # NanoPi R3S 主路由
 
-本固件适用于搭载 Rockchip RK356X 的 NanoPi R3S。
+适用于搭载 Rockchip RK3566 的 NanoPi R3S。默认使用官方最新稳定版 ImmortalWrt 的 ImageBuilder，提供 SquashFS 和 ext4 两种 sysupgrade 镜像。构建默认根分区为 **2048 MiB**，手动构建时可用 `rootfs_size` 调整。 [构建工作流](../../.github/workflows/R3S.yml)
 
 ## 首次启动
 
-* **根分区**默认为 **2048 MiB**。手动构建时可用 `rootfs_size` 调整。
-* **网络**默认使用 `eth0` 作为 WAN，通过 DHCP 获取地址。`eth1` 接入 `br-lan`，LAN 地址为 `192.168.10.1/24`，LAN DHCP 服务已启用。
-* **防火墙提醒**：全新刷机首次启动默认放行 **WAN 入站（`ACCEPT`）**，方便接在上级路由下直接从 WAN 口做初始化配置。**若用作主路由直连光猫或公网，请务必立即改密码并将防火墙 WAN 区域入站改回 `REJECT`**（仅在全新安装时生效，保留配置升级不会重新放开）。
-* **升级保护**由 preinit 在生成默认网络配置前检查 `/etc/config/network`。只有缺少该文件时才标记为全新安装并初始化网络。
-* **BBR** 通过 `/etc/sysctl.d/99-bbr.conf` 启用，默认队列规则为 `fq`。
+- **登录**。账号为 `root`，初始无密码。首次登录后请设置密码。
+- **网络**。`eth0` 为 WAN，通过 DHCP 获取地址。`eth1` 加入 `br-lan`，LAN 地址为 `192.168.10.1/24`，启用 DHCP 服务。能读取硬件序列号时，WAN 和 LAN 分别使用由序列号生成的固定 MAC 地址。
+- **安全提醒**。全新安装时 WAN 入站默认为 `ACCEPT`。用作主路由时，请在接入光猫或公网前设置管理密码，并将 WAN 入站改为 `REJECT`。保留配置升级会沿用原有网络、DHCP 和防火墙设置。
+- **BBR 与 Nikki**。队列规则为 `fq`，拥塞控制为 BBR。Nikki 随镜像安装，并保留签名 APK 软件源和公钥。 [BBR 配置](files/etc/sysctl.d/99-bbr.conf) · [Nikki 软件包清单](packages-nikki.txt)
 
 ## 配置与维护
 
-* 预装软件包及内核模块见 [R3S 构建配置](.config)。
-* 默认网口、LAN 地址及 BBR 设置见 [初始化脚本](initialization.sh)。
-* 构建参数及 preinit 钩子见 [R3S 工作流](../../.github/workflows/R3S.yml)。
+- 修改固件版本或默认根分区大小。 [构建配置](build.env)
+- 调整官方默认清单之外的软件包。 [基础软件包清单](packages-main.txt)
+- 调整全新安装时的网络设置。 [预初始化钩子](files/lib/preinit/81_r3s_detect_fresh) · [首次启动脚本](files/etc/uci-defaults/99-network-init)
