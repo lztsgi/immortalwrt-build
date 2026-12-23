@@ -112,7 +112,7 @@ kmod-sched-cake
 kmod-sched-fq-pie
 kmod-ifb
 
-# LuCI 应用
-luci-i18n-samba4-zh-cn
+# LuCI 应用（Samba4 / Dockerman 留待装机后按需 apk add）
 luci-i18n-diskman-zh-cn
-luci-i18n-dockerman-zh-cn
+# luci-i18n-samba4-zh-cn
+# luci-i18n-dockerman-zh-cn
