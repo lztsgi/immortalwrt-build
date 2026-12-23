@@ -26,3 +26,4 @@ config device
 config globals 'globals'
 	option packet_steering '2'
 	option steering_flows '256'
+	option n1_factory_init '1'

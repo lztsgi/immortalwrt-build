@@ -1,0 +1,8 @@
+#!/bin/sh
+
+x86_detect_fresh() {
+    touch /tmp/.x86_preinit_checked
+    [ ! -f /etc/config/network ] && touch /tmp/.x86_fresh_install
+}
+
+boot_hook_add preinit_main x86_detect_fresh
