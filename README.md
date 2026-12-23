@@ -4,7 +4,7 @@ An independent personal repository that builds ImmortalWrt / OpenWrt firmware wi
 
 ## x86/64 (primary target)
 
-The x86/64 workflow uses the ImmortalWrt 25.12.2 ImageBuilder. The UEFI image defaults to a **64 MiB boot partition** and a **1024 MiB rootfs partition**. [Build defaults](x86/64/build.env) · [GitHub Actions workflow](.github/workflows/X86.yml)
+The x86/64 workflow uses ImageBuilder for the latest official ImmortalWrt stable release (`IMMORTALWRT_VERSION=latest`). The UEFI image defaults to a **64 MiB boot partition** and a **1024 MiB rootfs partition**. [Build defaults](x86/64/build.env) · [GitHub Actions workflow](.github/workflows/X86.yml)
 
 | Deployment | Release asset |
 | --- | --- |
@@ -14,7 +14,7 @@ The x86/64 workflow uses the ImmortalWrt 25.12.2 ImageBuilder. The UEFI image de
 - **Base packages** include kernel modules for BBR and traffic scheduling, nftables and transparent proxying (TPROXY/TUN), Docker networking and storage, Btrfs, XFS, CIFS, NFS, USB, and WireGuard. Install userspace apps such as `dockerd`, `samba4-server`, and `qemu-ga` on demand with `apk add`. [Main package list](x86/64/packages-main.txt)
 - **Nikki** has a separate package list. When enabled, the image retains the signed APK feed and its public key for updates. Comment out or remove all package entries to disable the feed and its packages. [Nikki package list](x86/64/packages-nikki.txt)
 - **Scheduled builds** run on the 1st and 16th of each month at 08:17 China Standard Time (UTC+8). A scheduled build skips publication when its package manifest matches the latest x86/64 release. The workflow keeps the latest three x86/64 releases.
-- **First boot**. With one NIC, LAN is a DHCP client and LAN DHCP serving and router advertisements are disabled. With multiple NICs, the first sorted NIC is a DHCP WAN and the remaining ports form LAN at `192.168.10.1` with DHCPv4 enabled. A persistent initialization flag protects upgrades. Restored configurations with a DHCP LAN, a custom LAN address, or a PPPoE WAN are skipped.
+- **First boot**. With one NIC, LAN is a DHCP client and LAN DHCP serving and router advertisements are disabled. With multiple NICs, the first sorted NIC is a DHCP WAN and the remaining ports form LAN at `192.168.10.1` with DHCPv4 enabled. On native boots, initialization requires a fresh-install marker from preinit. The LXC fallback skips initialized installations, sysupgrade backups, and configurations with a DHCP LAN, a custom LAN address, or a PPPoE WAN.
 - **Unprivileged PVE LXC**. The x86/64 package list excludes `procd-ujail` with `-procd-ujail` so `dnsmasq` can serve DNS on port 53 without the nested jail's `/dev/urandom` mount failure.
 
 ### Deploy, upgrade, and roll back

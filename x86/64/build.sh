@@ -9,9 +9,11 @@ die() {
 
 config_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(git -C "$config_dir" rev-parse --show-toplevel)
+version_override=${IMMORTALWRT_VERSION-}
 rootfs_override=${ROOTFS_PARTSIZE-}
 kernel_override=${KERNEL_PARTSIZE-}
 source "$config_dir/build.env"
+IMMORTALWRT_VERSION=${version_override:-$IMMORTALWRT_VERSION}
 ROOTFS_PARTSIZE=${rootfs_override:-$ROOTFS_PARTSIZE}
 KERNEL_PARTSIZE=${kernel_override:-$KERNEL_PARTSIZE}
 for setting in ROOTFS_PARTSIZE KERNEL_PARTSIZE; do
@@ -51,6 +53,20 @@ package_list "$config_dir/packages-nikki.txt" > "$nikki_list"
 packages=$(package_list "$main_list" "$nikki_list" | paste -sd ' ' -)
 
 cd "$work_dir"
+if [[ $IMMORTALWRT_VERSION == latest || $IMMORTALWRT_VERSION == stable ]]; then
+    IMMORTALWRT_VERSION=$(curl -fLsS --retry 3 https://downloads.immortalwrt.org/.versions.json |
+        python3 -c '
+import json
+import re
+import sys
+
+version = json.load(sys.stdin).get("stable_version")
+if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+    sys.exit("stable_version must be an X.Y.Z release")
+print(version)
+') || die 'could not resolve the official ImmortalWrt stable release'
+fi
+[[ $IMMORTALWRT_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die 'IMMORTALWRT_VERSION must be latest, stable, or an X.Y.Z release'
 base_url="https://downloads.immortalwrt.org/releases/$IMMORTALWRT_VERSION/targets/$TARGET/$SUBTARGET"
 builder_name="immortalwrt-imagebuilder-$IMMORTALWRT_VERSION-$TARGET-$SUBTARGET.Linux-x86_64"
 archive="$builder_name.tar.zst"
@@ -127,6 +143,9 @@ x86_network_init=etc/uci-defaults/99-x86-network-init
 [[ -x $rootfs_dir/$x86_network_init ]] || die "rootfs is missing executable /$x86_network_init"
 cmp "$config_dir/files/$x86_network_init" "$rootfs_dir/$x86_network_init" ||
     die "rootfs is missing the expected /$x86_network_init"
+x86_preinit=lib/preinit/81_x86_detect_fresh
+cmp "$config_dir/files/$x86_preinit" "$rootfs_dir/$x86_preinit" ||
+    die "rootfs is missing the expected /$x86_preinit"
 
 if [[ -s $nikki_list ]]; then
     [[ -x $rootfs_dir/etc/init.d/nikki ]] || die 'rootfs is missing the Nikki service'

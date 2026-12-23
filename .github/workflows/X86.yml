@@ -3,6 +3,11 @@ name: Build ImmortalWrt for x86/64
 on:
   workflow_dispatch:
     inputs:
+      immortalwrt_version:
+        description: 'ImmortalWrt release version (default: latest official stable)'
+        required: false
+        type: string
+        default: 'latest'
       rootfs_size:
         description: 'Rootfs size in MiB (default 1024 = 1 GiB; empty uses build.env)'
         required: false
@@ -54,6 +59,7 @@ jobs:
 
       - name: Build and verify images
         env:
+          IMMORTALWRT_VERSION: ${{ inputs.immortalwrt_version }}
           ROOTFS_PARTSIZE: ${{ inputs.rootfs_size }}
         run: x86/64/build.sh dist
 

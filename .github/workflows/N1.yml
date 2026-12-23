@@ -97,9 +97,11 @@ jobs:
         cat << 'EOF' > openwrt/files/etc/uci-defaults/99-mute-cron
         #!/bin/sh
         # 将 Cron 日志级别设为 9 (Error)，屏蔽常规 started 提示
-        uci set system.@system[0].cronloglevel='9'
-        uci commit system
-        /etc/init.d/cron restart
+        if [ -z "$(uci -q get 'system.@system[0].cronloglevel')" ]; then
+            uci set 'system.@system[0].cronloglevel=9'
+            uci commit system
+            /etc/init.d/cron restart
+        fi
         exit 0
         EOF
         chmod +x openwrt/files/etc/uci-defaults/99-mute-cron

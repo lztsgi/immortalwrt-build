@@ -93,9 +93,16 @@ jobs:
         echo "CONFIG_TARGET_ROOTFS_EXT4FS=y" >> openwrt/.config
 
         # 注入首次启动初始化脚本
-        mkdir -p openwrt/files/etc/uci-defaults
+        mkdir -p openwrt/files/etc/uci-defaults openwrt/files/lib/preinit
         cp armsr/armv8/R3S/initialization.sh openwrt/files/etc/uci-defaults/99-network-init
         chmod +x openwrt/files/etc/uci-defaults/99-network-init
+        cat << 'EOF' > openwrt/files/lib/preinit/81_r3s_detect_fresh
+        r3s_detect_fresh() {
+            [ ! -f /etc/config/network ] && touch /tmp/.r3s_fresh_install
+        }
+
+        boot_hook_add preinit_main r3s_detect_fresh
+        EOF
 
     - name: Download package
       working-directory: ./openwrt
@@ -129,8 +136,8 @@ jobs:
           NanoPi R3S ImmortalWrt 固件
           * 架构：Rockchip RK356X
           * 根分区大小：${{ github.event.inputs.rootfs_size || '2048' }} MB
-          * 包含智能网卡探测与初始化配置。
-          * 默认IP 192.168.100.2（/armsr/armv8/R3S/initialization.sh定义）
+          * 首次启动时将 eth0 设为 WAN，eth1 设为 LAN。
+          * 默认 LAN 地址为 192.168.10.1。WAN 使用 DHCP，LAN 启用 DHCP 服务，WAN 入站保持默认 REJECT。
 
     - name: Delete old R3S releases
       env:
