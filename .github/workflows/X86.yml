@@ -110,6 +110,9 @@ jobs:
           cat > "$RUNNER_TEMP/x86-release-notes.md" <<EOF_NOTES
           ## ImmortalWrt $IMMORTALWRT_VERSION x86/64 固件
 
+          * **默认登录**：账号 `root`，初始**无密码**（首次登录后请立即设置密码）
+          * **默认网络**：单网口自动从上层 DHCP 获取地址（关闭本机 DHCP/RA）；多网口首口 WAN（DHCP）、其余 LAN 为 `192.168.10.1`（开启 DHCP）
+
           1. **PVE LXC**（\`${lxc[0]##*/}\`）
              上传容器模板，使用 \`pct create ... --ostype unmanaged\` 创建容器。根文件系统建议分配 **1 GiB**，仅在需要额外存放本地数据或容器时增大。所需内核模块由宿主机加载，Nikki 的 TUN 模式还需提供 \`/dev/net/tun\`。
              升级时停机备份，用新模板重建容器并恢复配置。保留旧容器或 PVE 备份以便回退。模板已通过离线检查，容器创建和启动请在目标宿主机确认。
