@@ -82,7 +82,7 @@ jobs:
     - name: Load Config & Inject Initialization Script
       run: |
         # 载入外部仓库里的 R3S 配置文件
-        cp armsr/armv8/R3S/.config openwrt/.config
+        cp rockchip/r3s/.config openwrt/.config
 
         # Rootfs 分区大小：
         # 1) 手动触发时，优先使用输入值
@@ -94,7 +94,7 @@ jobs:
 
         # 注入首次启动初始化脚本
         mkdir -p openwrt/files/etc/uci-defaults openwrt/files/lib/preinit
-        cp armsr/armv8/R3S/initialization.sh openwrt/files/etc/uci-defaults/99-network-init
+        cp rockchip/r3s/initialization.sh openwrt/files/etc/uci-defaults/99-network-init
         chmod +x openwrt/files/etc/uci-defaults/99-network-init
         cat << 'EOF' > openwrt/files/lib/preinit/81_r3s_detect_fresh
         r3s_detect_fresh() {

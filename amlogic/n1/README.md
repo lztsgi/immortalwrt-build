@@ -18,4 +18,4 @@
 * 调整预装包及内核模块请修改 [N1 构建配置](.config)。当前配置关闭了 PassWall、Podman、Samba4 和 Dockerman 的 LuCI 插件。
 * 调整管理地址、网桥或初始 Wi-Fi 请修改 [network](files/etc/config/network) 和 [wireless](files/etc/config/wireless)。
 * 调整 Rootfs 大小及内核 Wi-Fi 打包开关请修改 [N1 打包脚本](mk_s905d_n1.sh)。
-* Amlogic 插件源码由 [diy.sh](../diy/diy.sh) 在构建时引入。
+* Amlogic 插件源码由 [diy.sh](diy/diy.sh) 在构建时引入。
