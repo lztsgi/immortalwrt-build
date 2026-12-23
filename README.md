@@ -1,38 +1,63 @@
 # ImmortalWrt 固件自动构建
 
-个人独立维护的 ImmortalWrt / OpenWrt 固件构建仓库。三个设备的 GitHub Actions 工作流均位于默认分支 `master`。 [固件下载](https://github.com/lztsgi/immortalwrt-build/releases)
+个人独立维护的 ImmortalWrt 固件自动构建仓库，三个设备各自独立编译发布，均托管在 `master` 分支。
 
-## x86/64（主力平台）
+👉 前往 **[Releases 下载页](https://github.com/lztsgi/immortalwrt-build/releases)** 获取最新固件。
 
-默认使用官方最新稳定版 ImmortalWrt 的 ImageBuilder（`IMMORTALWRT_VERSION=latest`）。UEFI 镜像默认启动分区为 **64 MiB**，根分区为 **1024 MiB**。 [构建配置](x86/64/build.env) · [构建工作流](.github/workflows/X86.yml)
+---
 
-| 用途 | 发布附件 |
-| --- | --- |
-| Proxmox VE（PVE）LXC 容器 | `*-generic-targz-rootfs.tar.gz` |
-| x86/64 UEFI 虚拟机或实体机 | `*-generic-squashfs-combined-efi.img.gz` |
+## 一、x86/64（主力平台）
 
-- **软件包**。基础镜像包含 BBR、流量调度、nftables、透明代理、Docker 所需网络与存储、常用文件系统、USB 和 WireGuard 的内核模块。可按需用 `apk add` 安装 `dockerd`、`samba4-server` 和 `qemu-ga`。 [基础软件包清单](x86/64/packages-main.txt)
-- **Nikki**。启用时，镜像内保留签名软件源和公钥，便于后续更新。清空清单或注释所有软件包即可停用。 [Nikki 软件包清单](x86/64/packages-nikki.txt)
-- **定时构建**。北京时间每月 1 日和 16 日 08:17 运行，软件包清单摘要与上次发布相同时跳过发布，保留最近三次 x86/64 发布。
-- **首次启动**。单网口模式下 LAN 通过 DHCP 获取地址，并关闭 LAN 的 DHCP 和路由通告服务。多网口模式下，按名称排序后，第一个网口用作 WAN，通过 DHCP 获取地址。其余网口加入 LAN，地址为 `192.168.10.1`，启用 DHCPv4。UEFI 启动时，仅在预初始化阶段确认是全新安装后才配置网络。LXC 会跳过已初始化、从 sysupgrade 备份恢复、LAN 使用 DHCP 或自定义地址、WAN 使用 PPPoE 的配置。
-- **非特权 LXC**。x86/64 镜像排除 `procd-ujail`，避免嵌套隔离环境因无法挂载 `/dev/urandom` 而使 `dnsmasq` 启动失败。
+基于官方最新稳定版 ImageBuilder 自动构建（默认跟随官方最新正式版，手动触发时可自定义版本号和根分区大小）。
 
-### 部署、升级与回退
+- 配置文件：[x86/64/build.env](x86/64/build.env) · [基础包清单](x86/64/packages-main.txt) · [Nikki 清单](x86/64/packages-nikki.txt) · [构建工作流](.github/workflows/X86.yml)
 
-- **PVE LXC**。上传模板，使用 `--ostype unmanaged` 创建容器。根文件系统建议分配 **1 GiB**，仅在需要额外存放本地数据或容器时增大。由宿主机加载所需内核模块，Nikki 的 TUN 模式还需提供 `/dev/net/tun`。升级时停机备份，用新模板重建容器并恢复配置。保留旧容器或 PVE 备份以便回退。
-- **x86 UEFI**。解压镜像后导入 UEFI 虚拟机或写入实体机系统盘。根分区大小由 `ROOTFS_PARTSIZE` 在构建时固定。数据请存放在独立磁盘，避免在系统盘增设第三个数据分区。分区布局相同时可用 LuCI 升级。升级前导出系统配置，单独备份 Nikki 数据（含 `/etc/nikki/`），并确认备份大小和可用空间。保留旧固件及磁盘备份或虚拟机快照以便回退。更改分区布局时重新刷写并恢复备份。
-- **PVE 验证**。LXC 模板已通过离线检查，容器创建和启动请在目标宿主机确认。UEFI 虚拟机运行及 Nikki 实际流量转发仍待验证。
+### 1. 下载哪个文件？
 
-## NanoPi R3S
+| 使用场景 | 下载文件 | 默认容量 |
+| --- | --- | --- |
+| **PVE LXC 容器** | `*-generic-targz-rootfs.tar.gz` | 建容器时自行分配（推荐 **1 GiB**） |
+| **PVE 虚拟机 / x86 实体机（UEFI）** | `*-generic-squashfs-combined-efi.img.gz` | 启动分区 **64 MiB** + 根分区 **1024 MiB**（手动构建可改） |
 
-Rockchip RK356X 主路由固件。 [设备说明](rockchip/r3s) · [构建工作流](.github/workflows/R3S.yml)
+### 2. 预装了什么？
 
-## 斐讯 N1
+- **底层拓展一步到位**：预装 BBR、流量调度、nftables / 透明代理模块、Docker 所需内核模块、常用文件系统（Btrfs / XFS / CIFS / NFS 等）、USB 与 WireGuard 支持；**默认界面为官方 Bootstrap 皮肤（不含 Argon）**。
+- **上层插件按需后装**：`dockerd`、`samba4-server`、`qemu-ga` 等不塞进基础包，装好系统后随时 `apk add` 按需安装。
+- **自带 Nikki（Mihomo）**：镜像内已写入签名公钥与软件源，后续可直接在线更新；若不需要，清空或注释 [packages-nikki.txt](x86/64/packages-nikki.txt) 即可。
+- **非特权 LXC 友好**：x86/64 镜像排除了 `procd-ujail`，避免在 PVE 非特权容器里导致 `dnsmasq` 崩溃起不来。
 
-Amlogic 旁路网关固件，采用独立打包流程。 [设备说明](amlogic/n1/README.md) · [构建工作流](.github/workflows/N1.yml)
+### 3. 首次开机默认网络
+
+- **只有 1 个网口（旁路由 / LXC）**：自动由上层路由器 DHCP 分配管理地址，并关闭本机 DHCP 和 IPv6 广播，插网即用不冲突。
+- **有 2 个及以上网口（主路由）**：第 1 个网口做 WAN（自动获取 IP），其余网口合并为 LAN（默认地址 **`192.168.10.1`**，开启 DHCP）。
+- **升级不覆盖现网**：保留配置升级或恢复备份时会自动跳过初始化，不会冲掉你改好的 IP 和拨号设置。
+
+### 4. 更新与定时发布
+
+- **定时构建**：北京时间每月 **1 日、16 日 08:17** 自动检查构建；包版本没变化时自动跳过，最多保留最近 3 个版本。
+- **PVE LXC 更新**：在 PVE 命令行用 `--ostype unmanaged` 创建容器（Nikki TUN 模式需穿透 `/dev/net/tun`）。小更新直接在系统内 `apk upgrade`；跨大版本升级请先备份配置，用新模板建新容器恢复后再切换，**不要在 LuCI 网页刷机**。
+- **UEFI 虚拟机 / 实体机更新**：直接在 LuCI「系统 → 备份 / 升级」上传新版 `.img.gz` 并勾选保留配置即可。**不要在系统盘划第 3 个数据分区**（额外数据请单独挂盘），升级前先备份配置并确认 Nikki 缓存不大。
+
+---
+
+## 二、NanoPi R3S
+
+Rockchip RK356X 双网口主路由固件（默认 `eth0` WAN DHCP、`eth1` LAN `192.168.10.1`、带 BBR，支持手动调整根分区大小）。
+
+- [R3S 设备说明](rockchip/r3s/README.md) · [构建配置](rockchip/r3s/.config) · [构建工作流](.github/workflows/R3S.yml)
+
+---
+
+## 三、斐讯 N1
+
+Amlogic S905D 单网口旁路网关固件（默认 `br-lan` 从上层 DHCP 获取地址、关闭本机 DHCP、自带 `N1-2.4G` 无线 AP，支持晶晨宝盒更新）。
+
+- [N1 设备说明](amlogic/n1/README.md) · [构建配置](amlogic/n1/.config) · [构建工作流](.github/workflows/N1.yml)
+
+---
 
 ## 参考与致谢
 
-- 原始上游仓库 [nantayo/N1-OpenWrt](https://github.com/nantayo/N1-OpenWrt)
-- 固件源码与 ImageBuilder [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)
-- Nikki 软件包与签名软件源 [nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)
+- 原始上游仓库：[nantayo/N1-OpenWrt](https://github.com/nantayo/N1-OpenWrt)
+- 固件源码与 ImageBuilder：[immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)
+- Nikki 透明代理与签名源：[nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)
