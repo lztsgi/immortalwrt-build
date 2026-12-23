@@ -126,8 +126,9 @@ while IFS= read -r package; do
 done < <(cat "$main_list" "$nikki_list")
 if [[ $nikki_enabled == 1 ]]; then
     grep -Fxq nikki "$work_dir/installed.txt" || die '软件包清单缺少 nikki。'
-    # Nikki 软件源通过 mihomo-meta 或 mihomo-alpha 提供 mihomo。
-    grep -Exq 'mihomo(-meta|-alpha)?' "$work_dir/installed.txt" || die '软件包清单缺少 mihomo。'
+    if grep -Fxq mihomo-alpha "$work_dir/installed.txt"; then
+        die '软件包清单包含 mihomo-alpha。'
+    fi
 fi
 grep -Fxq procd-ujail "$work_dir/installed.txt" || die '软件包清单缺少 procd-ujail。'
 if grep -Exq 'luci-(theme|app)-argon([.-].*)?' "$work_dir/installed.txt"; then

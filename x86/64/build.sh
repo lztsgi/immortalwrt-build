@@ -188,8 +188,9 @@ while IFS= read -r package; do
 done < <(cat "$main_list" "$nikki_list")
 if [[ -s $nikki_list ]]; then
     grep -Fxq nikki "$work_dir/installed.txt" || die 'manifest is missing nikki'
-    # The upstream feed provides mihomo through mihomo-meta or mihomo-alpha.
-    grep -Exq 'mihomo(-meta|-alpha)?' "$work_dir/installed.txt" || die 'manifest is missing a Mihomo provider'
+    if grep -Fxq mihomo-alpha "$work_dir/installed.txt"; then
+        die 'manifest contains mihomo-alpha'
+    fi
 fi
 if grep -Exq 'luci-theme-argon|luci-app-argon-config' "$work_dir/installed.txt"; then
     die 'manifest contains an Argon package'
