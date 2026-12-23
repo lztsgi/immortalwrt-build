@@ -16,6 +16,7 @@ tar
 fstrim
 zoneinfo-asia
 openssh-sftp-server
+zram-swap
 
 # USB 网卡与 PPPoE
 kmod-usb-net
