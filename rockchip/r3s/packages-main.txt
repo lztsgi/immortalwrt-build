@@ -119,5 +119,5 @@ luci-i18n-firewall-zh-cn
 luci-i18n-package-manager-zh-cn
 luci-i18n-cpufreq-zh-cn
 luci-i18n-diskman-zh-cn
-# luci-i18n-samba4-zh-cn
 luci-i18n-dockerman-zh-cn
+# luci-i18n-samba4-zh-cn
