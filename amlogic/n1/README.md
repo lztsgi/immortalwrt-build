@@ -1,6 +1,6 @@
 # 斐讯 N1 旁路网关
 
-本固件用于 ROS 主路由内网。N1 通过 `eth0` 接入主路由，并提供 2.4 GHz 无线接入点。
+本固件基于 ImmortalWrt `v25.12.2`（APK），由 openwrt_packit 配合 Flippy `6.18.y` 内核打包，用于 ROS 主路由内网。N1 通过 `eth0` 接入主路由，并提供 2.4 GHz 无线接入点。
 
 ## 首次启动
 
@@ -11,11 +11,11 @@
 ## 预装插件
 
 * **luci-app-amlogic** 提供固件更新、CPU 调频及文件传输。[插件主页](https://github.com/ophub/luci-app-amlogic)
-* **luci-i18n-diskman-zh-cn** 随包安装 DiskMan，提供中文磁盘与分区管理界面。
+* **luci-app-diskman** 和中文语言包 `luci-i18n-diskman-zh-cn`，提供中文磁盘与分区管理界面。
 
 ## 配置与维护
 
-* 调整预装包及内核模块请修改 [N1 构建配置](.config)。当前配置关闭了 PassWall、Podman、Samba4 和 Dockerman 的 LuCI 插件。
+* 调整预装包及内核模块请修改 [N1 构建配置](.config)。当前配置未预装 PassWall、Podman、Samba4 和 Dockerman 的 LuCI 插件。
 * 调整管理地址、网桥或初始 Wi-Fi 请修改 [network](files/etc/config/network) 和 [wireless](files/etc/config/wireless)。
 * 调整根分区大小及内核 Wi-Fi 打包开关请修改 [N1 打包脚本](mk_s905d_n1.sh)。
 * Amlogic 插件源码由 [diy.sh](diy/diy.sh) 在构建时引入。

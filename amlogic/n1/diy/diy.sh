@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 
 # Adjust source code
 patch -p1 -f < $(dirname "$0")/luci.patch
