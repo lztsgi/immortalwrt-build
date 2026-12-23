@@ -1,0 +1,71 @@
+# LuCI and core tools
+luci-i18n-base-zh-cn
+luci-i18n-firewall-zh-cn
+luci-i18n-package-manager-zh-cn
+luci-i18n-ttyd-zh-cn
+openssh-sftp-server
+luci-i18n-diskman-zh-cn
+
+# BBR and traffic scheduling
+kmod-tcp-bbr
+kmod-sched
+kmod-sched-core
+kmod-sched-cake
+kmod-sched-fq-pie
+kmod-ifb
+
+# Firewall4, nftables, transparent proxy and iptables compatibility
+kmod-nf-tproxy
+kmod-nft-socket
+kmod-nft-tproxy
+kmod-nft-compat
+kmod-nft-bridge
+kmod-nft-fullcone
+kmod-tun
+kmod-inet-diag
+kmod-netlink-diag
+kmod-xdp-sockets-diag
+kmod-dummy
+kmod-ipt-core
+kmod-ipt-extra
+kmod-ip6tables
+kmod-ipt-nat
+kmod-ipt-nat6
+kmod-ipt-physdev
+kmod-ipt-raw
+kmod-ipt-conntrack-extra
+kmod-ipt-ipset
+kmod-ipt-tproxy
+
+# Docker kernel foundation
+kmod-veth
+kmod-macvlan
+kmod-ipvlan
+kmod-br-netfilter
+kmod-nf-ipvs
+kmod-dm
+kmod-loop
+kmod-ikconfig
+
+# Storage, SMB/NFS clients, NLS and USB
+kmod-fs-btrfs
+kmod-fs-xfs
+kmod-fs-msdos
+kmod-fuse
+kmod-fs-cifs
+kmod-fs-nfs
+kmod-fs-nfs-v3
+kmod-fs-nfs-v4
+kmod-nls-cp932
+kmod-nls-cp936
+kmod-nls-cp950
+kmod-usb2
+kmod-usb3
+kmod-usb-printer
+kmod-usb-storage
+kmod-usb-storage-uas
+
+# VPN and tunnels
+kmod-wireguard
+kmod-gre
+kmod-vxlan
