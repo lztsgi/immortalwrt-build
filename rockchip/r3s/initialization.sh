@@ -85,7 +85,20 @@ if [ -f /tmp/.r3s_fresh_install ]; then
         uci set dhcp.lan.ra='disabled' || exit 1
     fi
 
-    uci commit network && uci commit dhcp || exit 1
+    # 首次全新安装默认放行 WAN 入站，方便接在上级路由下通过 WAN 口初始化配置。
+    # 若作为主路由直连光猫/公网，请立即改密码并将 WAN 区域入站改回 REJECT。
+    wan_zone=$(uci -q show firewall | awk -F= '
+        $2 == "zone" { zones[$1] = 1 }
+        $2 == "\047wan\047" && sub(/\.name$/, "", $1) && ($1 in zones) {
+            print $1
+            exit
+        }
+    ')
+    if [ -n "$wan_zone" ]; then
+        uci set "$wan_zone.input=ACCEPT" || exit 1
+    fi
+
+    uci commit network && uci commit dhcp && uci commit firewall || exit 1
     rm -f /tmp/.r3s_fresh_install
 fi
 

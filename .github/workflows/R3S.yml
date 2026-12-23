@@ -137,7 +137,8 @@ jobs:
           * 架构：Rockchip RK356X
           * 根分区大小：${{ github.event.inputs.rootfs_size || '2048' }} MB
           * 首次启动时将 eth0 设为 WAN，eth1 设为 LAN。
-          * 默认 LAN 地址为 192.168.10.1。WAN 使用 DHCP，LAN 启用 DHCP 服务，WAN 入站保持默认 REJECT。
+          * 默认 LAN 地址为 192.168.10.1。WAN 使用 DHCP，LAN 启用 DHCP 服务。
+          * **安全提醒**：首次全新刷机默认放行了 **WAN 防火墙入站（`ACCEPT`）** 以便在旁路由/内网环境下直接从 WAN 口管理；**若用作主路由直连光猫或公网，请务必在首次登录后立即设置密码并将防火墙 WAN 区域入站改回 `拒绝（REJECT）`**（保留配置升级不会重新打开 WAN）。
           * 默认登录：账号 `root`，初始无密码（首次登录后请立即设置密码）
 
     - name: Delete old R3S releases
