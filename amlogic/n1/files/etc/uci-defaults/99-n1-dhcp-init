@@ -2,6 +2,7 @@
 
 [ "$(uci -q get network.globals.n1_factory_init)" = "1" ] || exit 0
 
+uci set 'dhcp.@dnsmasq[0].localuse=0' || exit 1
 uci set dhcp.lan.ignore='1' || exit 1
 uci set dhcp.lan.dhcpv6='disabled' || exit 1
 uci set dhcp.lan.ra='disabled' || exit 1
