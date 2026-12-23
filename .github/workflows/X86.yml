@@ -1,0 +1,144 @@
+name: Build ImmortalWrt for x86/64
+
+on:
+  workflow_dispatch:
+    inputs:
+      rootfs_size:
+        description: Rootfs size in MiB (empty uses build.env)
+        required: false
+        type: string
+      force_release:
+        description: Publish even if the package manifest is unchanged
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 0 1,16 * *" # 08:17 China Standard Time on the 1st and 16th
+
+permissions:
+  contents: write
+
+concurrency:
+  group: immortalwrt-x86-64-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install ImageBuilder dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt_options=(-o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+          for attempt in 1 2 3; do
+            if sudo -E apt-get "${apt_options[@]}" -qq update &&
+               sudo -E apt-get "${apt_options[@]}" -qq install -y build-essential zstd file gawk unzip wget curl python3 rsync xz-utils parted fdisk libncurses-dev zlib1g-dev git; then
+              break
+            fi
+            if [[ $attempt == 3 ]]; then
+              echo 'apt-get failed after 3 attempts' >&2
+              exit 1
+            fi
+            echo "apt-get failed on attempt $attempt/3. Retrying in 15 seconds." >&2
+            sleep 15
+          done
+
+      - name: Build and verify images
+        env:
+          ROOTFS_PARTSIZE: ${{ inputs.rootfs_size }}
+        run: x86/64/build.sh dist
+
+      - name: Prepare release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_RELEASE: ${{ inputs.force_release }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == schedule && $FORCE_RELEASE != true ]]; then
+            releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[] | select((.draft | not) and (.tag_name | startswith("X86_ImmortalWrt_"))) | [.published_at, .tag_name] | @tsv' | sort -r | cut -f2)
+            latest=${releases%%$'\n'*}
+            if [[ -n $latest ]]; then
+              manifest_asset=$(gh release view "$latest" --json assets \
+                --jq '.assets[].name | select(endswith(".manifest"))')
+              if [[ -n $manifest_asset ]]; then
+                previous_manifest=$(mktemp)
+                trap 'rm -f "$previous_manifest"' EXIT
+                gh release download "$latest" --pattern "$manifest_asset" --output "$previous_manifest" --clobber
+                if cmp -s "$previous_manifest" dist/*.manifest; then
+                  echo "Skipping release because the package manifest matches $latest."
+                  exit 0
+                fi
+              else
+                echo "Release $latest has no manifest. Publishing the verified build."
+              fi
+            fi
+          fi
+
+          source dist/build-info.txt
+          FILE_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
+          tag="X86_ImmortalWrt_${IMMORTALWRT_VERSION}_${FILE_DATE}"
+          existing_tag=$(git ls-remote --tags origin "refs/tags/$tag")
+          if [[ -n $existing_tag ]]; then
+            tag="${tag}_${GITHUB_RUN_NUMBER}"
+            existing_tag=$(git ls-remote --tags origin "refs/tags/$tag")
+            if [[ -n $existing_tag ]]; then
+              tag="${tag}_${GITHUB_RUN_ATTEMPT}"
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          lxc=(dist/*-generic-targz-rootfs.tar.gz)
+          uefi=(dist/*-generic-squashfs-combined-efi.img.gz)
+          cat > "$RUNNER_TEMP/x86-release-notes.md" <<EOF_NOTES
+          ## ImmortalWrt $IMMORTALWRT_VERSION for x86/64
+
+          1. **PVE LXC** — \`${lxc[0]##*/}\`
+             Upload the tarball as a container template and create the container with \`pct create ... --ostype unmanaged\`. Allocate rootfs capacity in PVE. LXC shares the host kernel, so load the modules required by your features on the PVE host and allow the necessary devices, such as \`/dev/net/tun\` for Nikki TUN mode.
+             Upgrade by backing up the configuration and creating a replacement container from the new template. Keep the old container or a PVE backup for rollback.
+             **Pending PVE verification** — container creation and boot, LuCI access, networking, host module availability and Nikki runtime.
+          2. **x86 UEFI** — \`${uefi[0]##*/}\`
+             Decompress and write the raw image to the target system disk or import it as a VM disk with UEFI firmware. The boot partition is $KERNEL_PARTSIZE MiB (64 MiB by default). Rootfs is fixed at build time by \`ROOTFS_PARTSIZE\` ($ROOTFS_PARTSIZE MiB for this build). A larger disk does not automatically extend rootfs. Do not create a third partition for data on the system disk. Use a separate data disk because a reflash or partition-layout change can overwrite extra partitions.
+             Before upgrading, export the system configuration and separately back up Nikki configuration, profiles and rules, including \`/etc/nikki/\`. Keep the previous image and a disk backup or VM snapshot for rollback. Use sysupgrade for a matching layout. For a partition-size change, plan a reflash and restore from backup.
+             **Pending PVE verification** — UEFI VM boot and upgrade or rollback in PVE.
+
+          Compare downloads with \`sha256sums\`. See \`build-info.txt\` and the manifest for build metadata and installed package versions.
+          EOF_NOTES
+
+      - name: Publish x86/64 release
+        if: steps.release.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          body_path: ${{ runner.temp }}/x86-release-notes.md
+          fail_on_unmatched_files: true
+          files: |
+            dist/*-generic-targz-rootfs.tar.gz
+            dist/*-generic-squashfs-combined-efi.img.gz
+            dist/packages-default.txt
+            dist/packages-user-main.txt
+            dist/packages-user-nikki.txt
+            dist/*.manifest
+            dist/build-info.txt
+            dist/sha256sums
+
+      - name: Retain the latest three x86/64 releases
+        if: steps.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select((.draft | not) and (.tag_name | startswith("X86_ImmortalWrt_"))) | [.published_at, .tag_name] | @tsv' |
+            sort -r | cut -f2 | tail -n +4 |
+            while IFS= read -r tag; do
+              gh release delete "$tag" --yes --cleanup-tag
+            done
