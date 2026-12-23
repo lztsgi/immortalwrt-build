@@ -1,0 +1,93 @@
+#!/bin/sh
+
+mark_initialized() {
+    uci set 'system.@imm_init[0].x86_net_init=1' && uci commit system
+}
+
+uci -q get 'system.@imm_init[0]' >/dev/null || uci -q add system imm_init >/dev/null || exit 1
+[ "$(uci -q get 'system.@imm_init[0].x86_net_init')" = 1 ] && exit 0
+
+lan_proto=$(uci -q get network.lan.proto)
+lan_ipaddr=$(uci -q get network.lan.ipaddr)
+wan_proto=$(uci -q get network.wan.proto)
+# ImmortalWrt 25.12 config_generate stores the stock LAN address with a /24 prefix.
+[ "$lan_ipaddr" = '192.168.1.1/24' ] && lan_ipaddr=192.168.1.1
+if [ "$lan_proto" = dhcp ] ||
+    { [ -n "$lan_ipaddr" ] && [ "$lan_ipaddr" != 192.168.1.1 ]; } ||
+    [ "$wan_proto" = pppoe ]; then
+    mark_initialized || exit 1
+    exit 0
+fi
+
+interfaces=$(
+    for devpath in /sys/class/net/*; do
+        iface=${devpath##*/}
+        case "$iface" in
+            eth*|en*) ;;
+            *) continue ;;
+        esac
+        # A PVE LXC veth exposed as eth0 has Ethernet type and no device symlink.
+        if [ -e "$devpath/device" ] ||
+            { [ "${iface#eth}" != "$iface" ] && [ -r "$devpath/type" ] &&
+                [ "$(cat "$devpath/type")" = 1 ]; }; then
+            printf '%s\n' "$iface"
+        fi
+    done | LC_ALL=C sort
+)
+# Leave the defaults script in place so initialization can retry on the next boot.
+[ -n "$interfaces" ] || exit 1
+set -f
+set -- $interfaces
+
+bridge=$(uci -q show network | awk -F= '
+    $2 == "device" { devices[$1] = 1 }
+    $2 == "\047br-lan\047" && sub(/\.name$/, "", $1) && ($1 in devices) {
+        print $1
+        exit
+    }
+')
+if [ -z "$bridge" ]; then
+    section=$(uci add network device) || exit 1
+    bridge="network.$section"
+fi
+uci set "$bridge.name=br-lan" || exit 1
+uci set "$bridge.type=bridge" || exit 1
+uci -q delete "$bridge.ports"
+uci -q delete network.lan.ifname
+uci set network.lan=interface || exit 1
+uci set network.lan.device=br-lan || exit 1
+uci set dhcp.lan=dhcp || exit 1
+
+if [ "$#" -eq 1 ]; then
+    uci -q delete network.wan
+    uci -q delete network.wan6
+    uci set network.lan.proto=dhcp || exit 1
+    uci -q delete network.lan.ipaddr
+    uci -q delete network.lan.netmask
+    uci -q delete network.lan.ip6assign
+    uci set dhcp.lan.ignore=1 || exit 1
+    uci set dhcp.lan.dhcpv6=disabled || exit 1
+    uci set dhcp.lan.ra=disabled || exit 1
+    uci -q delete dhcp.lan.ra_slaac
+    uci -q delete dhcp.lan.ra_flags
+    /etc/init.d/odhcpd disable 2>/dev/null || true
+else
+    wan_iface=$1
+    shift
+    uci set network.wan=interface || exit 1
+    uci set "network.wan.device=$wan_iface" || exit 1
+    uci set network.wan.proto=dhcp || exit 1
+    if [ "$(uci -q get network.wan6.proto)" = dhcpv6 ]; then
+        uci set "network.wan6.device=$wan_iface" || exit 1
+    fi
+    uci set network.lan.proto=static || exit 1
+    uci set network.lan.ipaddr=192.168.10.1 || exit 1
+    uci set network.lan.netmask=255.255.255.0 || exit 1
+    uci set dhcp.lan.ignore=0 || exit 1
+fi
+for iface do
+    uci add_list "$bridge.ports=$iface" || exit 1
+done
+
+uci commit dhcp && uci commit network && mark_initialized || exit 1
+exit 0

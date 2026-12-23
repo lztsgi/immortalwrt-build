@@ -4,9 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       rootfs_size:
-        description: Rootfs size in MiB (empty uses build.env)
+        description: 'Rootfs size in MiB (default 1024 = 1 GiB; empty uses build.env)'
         required: false
         type: string
+        default: '1024'
       force_release:
         description: Publish even if the package manifest is unchanged
         required: false

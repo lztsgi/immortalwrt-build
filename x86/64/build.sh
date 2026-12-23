@@ -36,7 +36,7 @@ package_list() {
     awk '
         { sub(/#.*/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, "") }
         !NF { next }
-        !/^[a-zA-Z0-9][a-zA-Z0-9._+-]*$/ {
+        !/^-?[a-zA-Z0-9][a-zA-Z0-9._+-]*$/ {
             printf "%s:%d: expected one package name per line\n", FILENAME, FNR > "/dev/stderr"
             exit 1
         }
@@ -123,6 +123,10 @@ bbr=etc/sysctl.d/99-bbr.conf
 cmp "$config_dir/files/$bbr" "$rootfs_dir/$bbr" || die "rootfs is missing the expected /$bbr"
 grep -Fxq 'net.core.default_qdisc=fq' "$rootfs_dir/$bbr" || die 'rootfs is missing the fq setting'
 grep -Fxq 'net.ipv4.tcp_congestion_control=bbr' "$rootfs_dir/$bbr" || die 'rootfs is missing the BBR setting'
+x86_network_init=etc/uci-defaults/99-x86-network-init
+[[ -x $rootfs_dir/$x86_network_init ]] || die "rootfs is missing executable /$x86_network_init"
+cmp "$config_dir/files/$x86_network_init" "$rootfs_dir/$x86_network_init" ||
+    die "rootfs is missing the expected /$x86_network_init"
 
 if [[ -s $nikki_list ]]; then
     [[ -x $rootfs_dir/etc/init.d/nikki ]] || die 'rootfs is missing the Nikki service'
@@ -156,7 +160,12 @@ PY
 
 awk '$2 == "-" {print $1}' "$manifest" > "$work_dir/installed.txt"
 while IFS= read -r package; do
-    grep -Fxq -- "$package" "$work_dir/installed.txt" || die "manifest is missing $package"
+    if [[ $package == -* ]]; then
+        excluded=${package#-}
+        ! grep -Fxq -- "$excluded" "$work_dir/installed.txt" || die "manifest contains excluded package $excluded"
+    else
+        grep -Fxq -- "$package" "$work_dir/installed.txt" || die "manifest is missing $package"
+    fi
 done < <(cat "$main_list" "$nikki_list")
 if [[ -s $nikki_list ]]; then
     grep -Fxq nikki "$work_dir/installed.txt" || die 'manifest is missing nikki'
