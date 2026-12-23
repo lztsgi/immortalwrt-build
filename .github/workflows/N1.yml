@@ -17,7 +17,6 @@ on:
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   REPO_URL: https://github.com/immortalwrt/immortalwrt
-  REPO_BRANCH: v25.12.2
   TZ: Asia/Shanghai
 
 jobs:
@@ -74,7 +73,14 @@ jobs:
     - name: Clone source code
       working-directory: /workdir
       run: |
-        git clone $REPO_URL -b $REPO_BRANCH --single-branch --depth=1 openwrt
+        RELEASE_TAG=$(git ls-remote --tags --refs "$REPO_URL" 'v25.12.*' |
+          sed 's|.*refs/tags/||' | grep -E '^v25\.12\.[0-9]+$' | sort -V | tail -n 1)
+        if [ -z "$RELEASE_TAG" ]; then
+          echo "No stable ImmortalWrt 25.12 tag found" >&2
+          exit 1
+        fi
+        echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+        git clone --branch "$RELEASE_TAG" "$REPO_URL" --single-branch --depth=1 openwrt
         ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
         echo "FILE_DATE=$(date +"%Y%m%d")" >> $GITHUB_ENV
 
@@ -167,6 +173,7 @@ jobs:
         body: |
           首次使用建议全新刷写
           * 基本信息
+            ImmortalWrt ${{ env.RELEASE_TAG }}
             默认 lan（br-lan，桥接 eth0 和 N1-2.4G 无线接入点）通过上游 DHCP 获取 IP 地址。
             首次启动时关闭 LAN 的 DHCPv4、DHCPv6 和 RA 服务。
             账户: root

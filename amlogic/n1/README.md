@@ -1,6 +1,6 @@
 # 斐讯 N1 旁路网关
 
-本固件基于 ImmortalWrt `v25.12.2`（APK），由 openwrt_packit 配合 Flippy `6.18.y` 内核打包，用于 ROS 主路由内网。N1 通过 `eth0` 接入主路由，并提供 2.4 GHz 无线接入点。
+本固件每次构建自动拉取 ImmortalWrt 25.12 最新正式版（APK），由 openwrt_packit 配合 Flippy `6.18.y` 内核打包，用于 ROS 主路由内网。N1 通过 `eth0` 接入主路由，并提供 2.4 GHz 无线接入点。
 
 ## 首次启动
 
