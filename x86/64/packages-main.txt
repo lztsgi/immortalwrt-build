@@ -6,6 +6,9 @@ luci-i18n-ttyd-zh-cn
 openssh-sftp-server
 luci-i18n-diskman-zh-cn
 
+# Exclude procd-ujail: nested ujail breaks dnsmasq (/dev/urandom mount) in unprivileged PVE LXC containers while LXC already provides container isolation; physical R3S/N1 keep it.
+-procd-ujail
+
 # BBR and traffic scheduling
 kmod-tcp-bbr
 kmod-sched
