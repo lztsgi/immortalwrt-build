@@ -170,7 +170,8 @@ jobs:
             默认 lan（br-lan，桥接 eth0 和 N1-2.4G 无线接入点）通过上游 DHCP 获取 IP 地址。
             首次启动时关闭 LAN 的 DHCPv4、DHCPv6 和 RA 服务。
             账户: root
-            密码: password
+            密码: password（首次登录后请立即修改）
+            初始 Wi-Fi: N1-2.4G / 密码: 12345678
 
     - name: Delete old N1 releases
       env:
