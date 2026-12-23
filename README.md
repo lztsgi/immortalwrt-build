@@ -17,9 +17,9 @@ The x86/64 workflow uses the ImmortalWrt 25.12.2 ImageBuilder. The UEFI image de
 
 ### Deploy, upgrade, and roll back
 
-- **PVE LXC**. Import the tarball as a container template, create the container with `--ostype unmanaged`, and allocate rootfs storage in PVE. LXC shares the host kernel, so load any required modules on the PVE host and expose devices such as `/dev/net/tun` if needed. For upgrades, use cold migration. Stop and back up the old container, create a replacement from the new template, and restore its configuration. Keep the old container stopped or retain its PVE backup for rollback. Reserve LuCI flashing for UEFI images.
+- **PVE LXC**. Import the tarball as a container template, create the container with `--ostype unmanaged`, and allocate **1 GiB** for the LXC rootfs in PVE, matching the default **1024 MiB** UEFI rootfs. Use a larger rootfs only if you plan to store extra local data or containers. LXC shares the host kernel, so load any required modules on the PVE host and expose devices such as `/dev/net/tun` if needed. For upgrades, use cold migration. Stop and back up the old container, create a replacement from the new template, and restore its configuration. Keep the old container stopped or retain its PVE backup for rollback. Reserve LuCI flashing for UEFI images.
 - **x86/64 UEFI**. Decompress and import the raw disk image into a UEFI VM or write it to the target disk on bare metal. Use LuCI sysupgrade with an image that matches the current partition layout. `ROOTFS_PARTSIZE` is fixed at build time. Keep data on a separate disk and avoid adding a third data partition to the system disk. Before upgrading, export the system configuration, back up Nikki data separately (including `/etc/nikki/`), and check the Nikki archive size and available space. Keep a VM snapshot or a disk backup and the previous image for rollback. For a partition layout change, reflash and restore from backup.
-- **PVE runtime deployment is pending user verification** for both LXC and UEFI VMs.
+- **PVE verification**. The LXC tarball passed offline rootfs checks. Confirm container creation and boot on your PVE host. UEFI VM runtime and Nikki live forwarding remain pending user verification.
 
 ## NanoPi R3S
 

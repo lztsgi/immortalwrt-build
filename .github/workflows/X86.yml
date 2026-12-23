@@ -102,13 +102,14 @@ jobs:
           ## ImmortalWrt $IMMORTALWRT_VERSION for x86/64
 
           1. **PVE LXC** — \`${lxc[0]##*/}\`
-             Upload the tarball as a container template and create the container with \`pct create ... --ostype unmanaged\`. Allocate rootfs capacity in PVE. LXC shares the host kernel, so load the modules required by your features on the PVE host and allow the necessary devices, such as \`/dev/net/tun\` for Nikki TUN mode.
+             Upload the tarball as a container template and create the container with \`pct create ... --ostype unmanaged\`. Allocate **1 GiB** for the LXC rootfs in PVE, matching the default **1024 MiB** UEFI rootfs. Use a larger rootfs only if you plan to store extra local data or containers. LXC shares the host kernel, so load the modules required by your features on the PVE host and allow the necessary devices, such as \`/dev/net/tun\` for Nikki TUN mode.
              Upgrade by backing up the configuration and creating a replacement container from the new template. Keep the old container or a PVE backup for rollback.
-             **Pending PVE verification** — container creation and boot, LuCI access, networking, host module availability and Nikki runtime.
+             The tarball passed offline rootfs checks. Confirm container creation and boot on your PVE host.
           2. **x86 UEFI** — \`${uefi[0]##*/}\`
              Decompress and write the raw image to the target system disk or import it as a VM disk with UEFI firmware. The boot partition is $KERNEL_PARTSIZE MiB (64 MiB by default). Rootfs is fixed at build time by \`ROOTFS_PARTSIZE\` ($ROOTFS_PARTSIZE MiB for this build). A larger disk does not automatically extend rootfs. Do not create a third partition for data on the system disk. Use a separate data disk because a reflash or partition-layout change can overwrite extra partitions.
              Before upgrading, export the system configuration and separately back up Nikki configuration, profiles and rules, including \`/etc/nikki/\`. Keep the previous image and a disk backup or VM snapshot for rollback. Use sysupgrade for a matching layout. For a partition-size change, plan a reflash and restore from backup.
-             **Pending PVE verification** — UEFI VM boot and upgrade or rollback in PVE.
+
+          **Pending PVE verification**. UEFI VM runtime, including upgrade and rollback, and Nikki live forwarding.
 
           Compare downloads with \`sha256sums\`. See \`build-info.txt\` and the manifest for build metadata and installed package versions.
           EOF_NOTES
