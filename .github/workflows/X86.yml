@@ -4,22 +4,22 @@ on:
   workflow_dispatch:
     inputs:
       immortalwrt_version:
-        description: 'ImmortalWrt release version (default: latest official stable)'
+        description: 'ImmortalWrt 版本，默认使用官方最新稳定版'
         required: false
         type: string
         default: 'latest'
       rootfs_size:
-        description: 'Rootfs size in MiB (default 1024 = 1 GiB; empty uses build.env)'
+        description: '根分区大小（MiB），默认 1024（1 GiB），留空时读取 build.env'
         required: false
         type: string
         default: '1024'
       force_release:
-        description: Publish even if the package manifest is unchanged
+        description: '强制发布，跳过软件包清单去重'
         required: false
         type: boolean
         default: false
   schedule:
-    - cron: "17 0 1,16 * *" # 08:17 China Standard Time on the 1st and 16th
+    - cron: "17 0 1,16 * *" # 北京时间每月 1 日和 16 日 08:17
 
 permissions:
   contents: write
@@ -69,23 +69,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FORCE_RELEASE: ${{ inputs.force_release }}
         run: |
+          manifest_sha256=$(sha256sum dist/*.manifest | awk '{print $1}')
+          if [[ ! $manifest_sha256 =~ ^[0-9a-f]{64}$ ]]; then
+            echo '无法获取唯一的软件包清单 SHA-256 摘要。' >&2
+            exit 1
+          fi
+
           if [[ $GITHUB_EVENT_NAME == schedule && $FORCE_RELEASE != true ]]; then
             releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
               --jq '.[] | select((.draft | not) and (.tag_name | startswith("X86_ImmortalWrt_"))) | [.published_at, .tag_name] | @tsv' | sort -r | cut -f2)
             latest=${releases%%$'\n'*}
             if [[ -n $latest ]]; then
-              manifest_asset=$(gh release view "$latest" --json assets \
-                --jq '.assets[].name | select(endswith(".manifest"))')
-              if [[ -n $manifest_asset ]]; then
-                previous_manifest=$(mktemp)
-                trap 'rm -f "$previous_manifest"' EXIT
-                gh release download "$latest" --pattern "$manifest_asset" --output "$previous_manifest" --clobber
-                if cmp -s "$previous_manifest" dist/*.manifest; then
-                  echo "Skipping release because the package manifest matches $latest."
-                  exit 0
-                fi
-              else
-                echo "Release $latest has no manifest. Publishing the verified build."
+              previous_sha256=$(gh release view "$latest" --json body --jq .body |
+                sed -nE 's/^[[:space:]]*<!-- manifest-sha256: ([0-9a-f]{64}) -->[[:space:]]*$/\1/p')
+              if [[ $previous_sha256 == "$manifest_sha256" ]]; then
+                echo "软件包清单与 $latest 相同，跳过发布。"
+                exit 0
+              fi
+              if [[ -z $previous_sha256 ]]; then
+                echo "$latest 的发布说明缺少清单摘要，本次照常发布。"
               fi
             fi
           fi
@@ -106,19 +108,20 @@ jobs:
           lxc=(dist/*-generic-targz-rootfs.tar.gz)
           uefi=(dist/*-generic-squashfs-combined-efi.img.gz)
           cat > "$RUNNER_TEMP/x86-release-notes.md" <<EOF_NOTES
-          ## ImmortalWrt $IMMORTALWRT_VERSION for x86/64
+          ## ImmortalWrt $IMMORTALWRT_VERSION x86/64 固件
 
-          1. **PVE LXC** — \`${lxc[0]##*/}\`
-             Upload the tarball as a container template and create the container with \`pct create ... --ostype unmanaged\`. Allocate **1 GiB** for the LXC rootfs in PVE, matching the default **1024 MiB** UEFI rootfs. Use a larger rootfs only if you plan to store extra local data or containers. LXC shares the host kernel, so load the modules required by your features on the PVE host and allow the necessary devices, such as \`/dev/net/tun\` for Nikki TUN mode.
-             Upgrade by backing up the configuration and creating a replacement container from the new template. Keep the old container or a PVE backup for rollback.
-             The tarball passed offline rootfs checks. Confirm container creation and boot on your PVE host.
-          2. **x86 UEFI** — \`${uefi[0]##*/}\`
-             Decompress and write the raw image to the target system disk or import it as a VM disk with UEFI firmware. The boot partition is $KERNEL_PARTSIZE MiB (64 MiB by default). Rootfs is fixed at build time by \`ROOTFS_PARTSIZE\` ($ROOTFS_PARTSIZE MiB for this build). A larger disk does not automatically extend rootfs. Do not create a third partition for data on the system disk. Use a separate data disk because a reflash or partition-layout change can overwrite extra partitions.
-             Before upgrading, export the system configuration and separately back up Nikki configuration, profiles and rules, including \`/etc/nikki/\`. Keep the previous image and a disk backup or VM snapshot for rollback. Use sysupgrade for a matching layout. For a partition-size change, plan a reflash and restore from backup.
+          1. **PVE LXC**（\`${lxc[0]##*/}\`）
+             上传容器模板，使用 \`pct create ... --ostype unmanaged\` 创建容器。根文件系统建议分配 **1 GiB**，仅在需要额外存放本地数据或容器时增大。所需内核模块由宿主机加载，Nikki 的 TUN 模式还需提供 \`/dev/net/tun\`。
+             升级时停机备份，用新模板重建容器并恢复配置。保留旧容器或 PVE 备份以便回退。模板已通过离线检查，容器创建和启动请在目标宿主机确认。
+          2. **x86 UEFI**（\`${uefi[0]##*/}\`）
+             解压后导入 UEFI 虚拟机或写入实体机系统盘。本次启动分区为 **$KERNEL_PARTSIZE MiB**，根分区为 **$ROOTFS_PARTSIZE MiB**，构建时由 \`ROOTFS_PARTSIZE\` 固定。数据请存放在独立磁盘，避免在系统盘增设第三个数据分区。
+             分区布局相同时可用 LuCI 升级。升级前导出系统配置并单独备份 Nikki 数据（含 \`/etc/nikki/\`），确认备份大小和可用空间。保留旧固件和磁盘备份或虚拟机快照以便回退。更改分区布局时重新刷写并恢复备份。
 
-          **Pending PVE verification**. UEFI VM runtime, including upgrade and rollback, and Nikki live forwarding.
+          **PVE 待验证**。UEFI 虚拟机运行、升级回退及 Nikki 实际流量转发。
 
-          Compare downloads with \`sha256sums\`. See \`build-info.txt\` and the manifest for build metadata and installed package versions.
+          下载后可对照 GitHub 附件的 SHA-256 校验值。
+
+          <!-- manifest-sha256: $manifest_sha256 -->
           EOF_NOTES
 
       - name: Publish x86/64 release
@@ -132,12 +135,6 @@ jobs:
           files: |
             dist/*-generic-targz-rootfs.tar.gz
             dist/*-generic-squashfs-combined-efi.img.gz
-            dist/packages-default.txt
-            dist/packages-user-main.txt
-            dist/packages-user-nikki.txt
-            dist/*.manifest
-            dist/build-info.txt
-            dist/sha256sums
 
       - name: Retain the latest three x86/64 releases
         if: steps.release.outputs.tag != ''

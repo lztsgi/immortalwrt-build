@@ -1,38 +1,38 @@
-# ImmortalWrt firmware builds
+# ImmortalWrt 固件自动构建
 
-An independent personal repository that builds ImmortalWrt / OpenWrt firmware with GitHub Actions. All three device workflows run from the default `master` branch. Download builds from [Releases](https://github.com/lztsgi/immortalwrt-build/releases).
+个人独立维护的 ImmortalWrt / OpenWrt 固件构建仓库。三个设备的 GitHub Actions 工作流均位于默认分支 `master`。 [固件下载](https://github.com/lztsgi/immortalwrt-build/releases)
 
-## x86/64 (primary target)
+## x86/64（主力平台）
 
-The x86/64 workflow uses ImageBuilder for the latest official ImmortalWrt stable release (`IMMORTALWRT_VERSION=latest`). The UEFI image defaults to a **64 MiB boot partition** and a **1024 MiB rootfs partition**. [Build defaults](x86/64/build.env) · [GitHub Actions workflow](.github/workflows/X86.yml)
+默认使用官方最新稳定版 ImmortalWrt 的 ImageBuilder（`IMMORTALWRT_VERSION=latest`）。UEFI 镜像默认启动分区为 **64 MiB**，根分区为 **1024 MiB**。 [构建配置](x86/64/build.env) · [构建工作流](.github/workflows/X86.yml)
 
-| Deployment | Release asset |
+| 用途 | 发布附件 |
 | --- | --- |
-| Proxmox VE (PVE) LXC | `*-generic-targz-rootfs.tar.gz` |
-| x86/64 UEFI VM or bare metal | `*-generic-squashfs-combined-efi.img.gz` |
+| Proxmox VE（PVE）LXC 容器 | `*-generic-targz-rootfs.tar.gz` |
+| x86/64 UEFI 虚拟机或实体机 | `*-generic-squashfs-combined-efi.img.gz` |
 
-- **Base packages** include kernel modules for BBR and traffic scheduling, nftables and transparent proxying (TPROXY/TUN), Docker networking and storage, Btrfs, XFS, CIFS, NFS, USB, and WireGuard. Install userspace apps such as `dockerd`, `samba4-server`, and `qemu-ga` on demand with `apk add`. [Main package list](x86/64/packages-main.txt)
-- **Nikki** has a separate package list. When enabled, the image retains the signed APK feed and its public key for updates. Comment out or remove all package entries to disable the feed and its packages. [Nikki package list](x86/64/packages-nikki.txt)
-- **Scheduled builds** run on the 1st and 16th of each month at 08:17 China Standard Time (UTC+8). A scheduled build skips publication when its package manifest matches the latest x86/64 release. The workflow keeps the latest three x86/64 releases.
-- **First boot**. With one NIC, LAN is a DHCP client and LAN DHCP serving and router advertisements are disabled. With multiple NICs, the first sorted NIC is a DHCP WAN and the remaining ports form LAN at `192.168.10.1` with DHCPv4 enabled. On native boots, initialization requires a fresh-install marker from preinit. The LXC fallback skips initialized installations, sysupgrade backups, and configurations with a DHCP LAN, a custom LAN address, or a PPPoE WAN.
-- **Unprivileged PVE LXC**. The x86/64 package list excludes `procd-ujail` with `-procd-ujail` so `dnsmasq` can serve DNS on port 53 without the nested jail's `/dev/urandom` mount failure.
+- **软件包**。基础镜像包含 BBR、流量调度、nftables、透明代理、Docker 所需网络与存储、常用文件系统、USB 和 WireGuard 的内核模块。可按需用 `apk add` 安装 `dockerd`、`samba4-server` 和 `qemu-ga`。 [基础软件包清单](x86/64/packages-main.txt)
+- **Nikki**。启用时，镜像内保留签名软件源和公钥，便于后续更新。清空清单或注释所有软件包即可停用。 [Nikki 软件包清单](x86/64/packages-nikki.txt)
+- **定时构建**。北京时间每月 1 日和 16 日 08:17 运行，软件包清单摘要与上次发布相同时跳过发布，保留最近三次 x86/64 发布。
+- **首次启动**。单网口模式下 LAN 通过 DHCP 获取地址，并关闭 LAN 的 DHCP 和路由通告服务。多网口模式下，按名称排序后，第一个网口用作 WAN，通过 DHCP 获取地址。其余网口加入 LAN，地址为 `192.168.10.1`，启用 DHCPv4。UEFI 启动时，仅在预初始化阶段确认是全新安装后才配置网络。LXC 会跳过已初始化、从 sysupgrade 备份恢复、LAN 使用 DHCP 或自定义地址、WAN 使用 PPPoE 的配置。
+- **非特权 LXC**。x86/64 镜像排除 `procd-ujail`，避免嵌套隔离环境因无法挂载 `/dev/urandom` 而使 `dnsmasq` 启动失败。
 
-### Deploy, upgrade, and roll back
+### 部署、升级与回退
 
-- **PVE LXC**. Import the tarball as a container template, create the container with `--ostype unmanaged`, and allocate **1 GiB** for the LXC rootfs in PVE, matching the default **1024 MiB** UEFI rootfs. Use a larger rootfs only if you plan to store extra local data or containers. LXC shares the host kernel, so load any required modules on the PVE host and expose devices such as `/dev/net/tun` if needed. For upgrades, use cold migration. Stop and back up the old container, create a replacement from the new template, and restore its configuration. Keep the old container stopped or retain its PVE backup for rollback. Reserve LuCI flashing for UEFI images.
-- **x86/64 UEFI**. Decompress and import the raw disk image into a UEFI VM or write it to the target disk on bare metal. Use LuCI sysupgrade with an image that matches the current partition layout. `ROOTFS_PARTSIZE` is fixed at build time. Keep data on a separate disk and avoid adding a third data partition to the system disk. Before upgrading, export the system configuration, back up Nikki data separately (including `/etc/nikki/`), and check the Nikki archive size and available space. Keep a VM snapshot or a disk backup and the previous image for rollback. For a partition layout change, reflash and restore from backup.
-- **PVE verification**. The LXC tarball passed offline rootfs checks. Confirm container creation and boot on your PVE host. UEFI VM runtime and Nikki live forwarding remain pending user verification.
+- **PVE LXC**。上传模板，使用 `--ostype unmanaged` 创建容器。根文件系统建议分配 **1 GiB**，仅在需要额外存放本地数据或容器时增大。由宿主机加载所需内核模块，Nikki 的 TUN 模式还需提供 `/dev/net/tun`。升级时停机备份，用新模板重建容器并恢复配置。保留旧容器或 PVE 备份以便回退。
+- **x86 UEFI**。解压镜像后导入 UEFI 虚拟机或写入实体机系统盘。根分区大小由 `ROOTFS_PARTSIZE` 在构建时固定。数据请存放在独立磁盘，避免在系统盘增设第三个数据分区。分区布局相同时可用 LuCI 升级。升级前导出系统配置，单独备份 Nikki 数据（含 `/etc/nikki/`），并确认备份大小和可用空间。保留旧固件及磁盘备份或虚拟机快照以便回退。更改分区布局时重新刷写并恢复备份。
+- **PVE 验证**。LXC 模板已通过离线检查，容器创建和启动请在目标宿主机确认。UEFI 虚拟机运行及 Nikki 实际流量转发仍待验证。
 
 ## NanoPi R3S
 
-Rockchip ARM64 firmware with its own build configuration and release workflow. [Device files](rockchip/r3s) · [Workflow](.github/workflows/R3S.yml)
+Rockchip RK356X 主路由固件。 [设备说明](rockchip/r3s) · [构建工作流](.github/workflows/R3S.yml)
 
-## Phicomm N1
+## 斐讯 N1
 
-Amlogic ARM64 firmware for a bypass gateway, with its own packaging and release workflow. [Device files and setup notes](amlogic/n1/README.md) · [Workflow](.github/workflows/N1.yml)
+Amlogic 旁路网关固件，采用独立打包流程。 [设备说明](amlogic/n1/README.md) · [构建工作流](.github/workflows/N1.yml)
 
-## References / Credits
+## 参考与致谢
 
-- Original upstream repository. [nantayo/N1-OpenWrt](https://github.com/nantayo/N1-OpenWrt)
-- Firmware source and ImageBuilder. [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)
-- Nikki packages and signed APK feed. [nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)
+- 原始上游仓库 [nantayo/N1-OpenWrt](https://github.com/nantayo/N1-OpenWrt)
+- 固件源码与 ImageBuilder [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)
+- Nikki 软件包与签名软件源 [nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)
