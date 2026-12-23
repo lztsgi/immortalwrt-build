@@ -1,1 +1,2 @@
+# 清空清单或注释所有软件包即可停用 Nikki 软件源。
 luci-i18n-nikki-zh-cn

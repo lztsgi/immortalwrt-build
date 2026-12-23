@@ -1,4 +1,4 @@
-# LuCI and core tools
+# LuCI 与基础工具
 luci-i18n-base-zh-cn
 luci-i18n-firewall-zh-cn
 luci-i18n-package-manager-zh-cn
@@ -6,10 +6,10 @@ luci-i18n-ttyd-zh-cn
 openssh-sftp-server
 luci-i18n-diskman-zh-cn
 
-# Exclude procd-ujail: nested ujail breaks dnsmasq (/dev/urandom mount) in unprivileged PVE LXC containers while LXC already provides container isolation; physical R3S/N1 keep it.
+# 非特权 PVE LXC 已提供容器隔离。排除 procd-ujail，避免 dnsmasq 因无法挂载 /dev/urandom 而启动失败。R3S 和 N1 保留该包。
 -procd-ujail
 
-# BBR and traffic scheduling
+# BBR 与流量调度
 kmod-tcp-bbr
 kmod-sched
 kmod-sched-core
@@ -17,7 +17,7 @@ kmod-sched-cake
 kmod-sched-fq-pie
 kmod-ifb
 
-# Firewall4, nftables, transparent proxy and iptables compatibility
+# firewall4、nftables、透明代理及 iptables 兼容模块
 kmod-nf-tproxy
 kmod-nft-socket
 kmod-nft-tproxy
@@ -40,7 +40,7 @@ kmod-ipt-conntrack-extra
 kmod-ipt-ipset
 kmod-ipt-tproxy
 
-# Docker kernel foundation
+# Docker 所需内核模块
 kmod-veth
 kmod-macvlan
 kmod-ipvlan
@@ -50,7 +50,7 @@ kmod-dm
 kmod-loop
 kmod-ikconfig
 
-# Storage, SMB/NFS clients, NLS and USB
+# 存储、SMB/NFS 客户端、字符编码与 USB
 kmod-fs-btrfs
 kmod-fs-xfs
 kmod-fs-msdos
@@ -68,7 +68,7 @@ kmod-usb-printer
 kmod-usb-storage
 kmod-usb-storage-uas
 
-# VPN and tunnels
+# VPN 与隧道
 kmod-wireguard
 kmod-gre
 kmod-vxlan
