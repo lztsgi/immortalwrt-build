@@ -80,17 +80,17 @@ jobs:
 
     - name: Update & Install feeds
       run: |
-        chmod +x armsr/armv8/diy/diy.sh
+        chmod +x amlogic/n1/diy/diy.sh
         cd openwrt
         ./scripts/feeds update -a
-        $GITHUB_WORKSPACE/armsr/armv8/diy/diy.sh
+        $GITHUB_WORKSPACE/amlogic/n1/diy/diy.sh
         ./scripts/feeds update -a
         ./scripts/feeds install -a
 
     - name: Load N1 custom config
       run: |
         rm -rf openwrt/files openwrt/.config
-        mv armsr/armv8/N1/files armsr/armv8/N1/.config openwrt/
+        mv amlogic/n1/files amlogic/n1/.config openwrt/
 
         # 动态生成开机静音脚本，调低 Cron 日志级别
         mkdir -p openwrt/files/etc/uci-defaults
@@ -150,7 +150,7 @@ jobs:
         GZIP_IMGS: .xz
 
         # 自定义 N1 打包脚本
-        SCRIPT_DIY_PATH: armsr/armv8/N1/mk_s905d_n1.sh
+        SCRIPT_DIY_PATH: amlogic/n1/mk_s905d_n1.sh
 
         # 固件作者标识
         WHOAMI: LZT

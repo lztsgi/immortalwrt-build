@@ -25,11 +25,11 @@ The x86/64 workflow uses ImageBuilder for the latest official ImmortalWrt stable
 
 ## NanoPi R3S
 
-Rockchip ARM64 firmware with its own build configuration and release workflow. [Device files](armsr/armv8/R3S) · [Workflow](.github/workflows/R3S.yml)
+Rockchip ARM64 firmware with its own build configuration and release workflow. [Device files](rockchip/r3s) · [Workflow](.github/workflows/R3S.yml)
 
 ## Phicomm N1
 
-Amlogic ARM64 firmware for a bypass gateway, with its own packaging and release workflow. [Device files and setup notes](armsr/armv8/N1/README.md) · [Workflow](.github/workflows/N1.yml)
+Amlogic ARM64 firmware for a bypass gateway, with its own packaging and release workflow. [Device files and setup notes](amlogic/n1/README.md) · [Workflow](.github/workflows/N1.yml)
 
 ## References / Credits
 
