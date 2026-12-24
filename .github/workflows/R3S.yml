@@ -116,6 +116,7 @@ jobs:
           - **根分区**。\`ROOTFS_PARTSIZE\` 为 **$ROOTFS_PARTSIZE MiB**，提供 SquashFS 和 ext4 两种升级镜像。
           - **默认登录**。账号 \`root\`，初始无密码。首次登录后请设置密码。
           - **首次安装**。\`eth0\` 为 WAN，通过 DHCP 获取地址。\`eth1\` 加入 \`br-lan\`，LAN 地址为 \`192.168.10.1/24\`，启用 DHCP 服务。读到硬件序列号时，按序列号生成固定 MAC 地址。
+          - **DNS 默认设置**。首次启动时设置 \`dhcp.@dnsmasq[0].localuse=0\` 和 \`dhcp.@dnsmasq[0].dns_redirect=0\`，关闭 dnsmasq 本地回环和 DNS 重定向，避免与 Nikki 透明代理的 DNS 劫持冲突。
           - **Nikki**。$nikki_note
           - **升级**。先备份配置，再选用与当前文件系统一致的 sysupgrade 镜像。
 

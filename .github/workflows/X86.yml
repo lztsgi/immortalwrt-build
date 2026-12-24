@@ -112,6 +112,7 @@ jobs:
 
           * **默认登录**：账号 `root`，初始**无密码**（首次登录后请立即设置密码）
           * **默认网络**：单网口自动从上层 DHCP 获取地址（关闭本机 DHCP/RA）；多网口首口 WAN（DHCP）、其余 LAN 为 `192.168.10.1`（开启 DHCP）
+          * **DNS 默认设置**：首次启动时设置 \`dhcp.@dnsmasq[0].localuse=0\` 和 \`dhcp.@dnsmasq[0].dns_redirect=0\`，关闭 dnsmasq 本地回环和 DNS 重定向，避免与 Nikki 透明代理的 DNS 劫持冲突。
 
           1. **PVE LXC**（\`${lxc[0]##*/}\`）
              上传容器模板，使用 \`pct create ... --ostype unmanaged\` 创建容器。根文件系统建议分配 **1 GiB**，仅在需要额外存放本地数据或容器时增大。所需内核模块由宿主机加载，Nikki 的 TUN 模式还需提供 \`/dev/net/tun\`。

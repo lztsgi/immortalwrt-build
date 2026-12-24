@@ -147,6 +147,7 @@ jobs:
             账户: root
             密码: password（首次登录后请立即修改）
             初始 Wi-Fi: N1-2.4G / 密码: 12345678
+          * **DNS 默认设置**：首次启动时设置 `dhcp.@dnsmasq[0].localuse=0` 和 `dhcp.@dnsmasq[0].dns_redirect=0`，关闭 dnsmasq 本地回环和 DNS 重定向，避免与 Nikki 透明代理的 DNS 劫持冲突。
 
     - name: Delete old N1 releases
       env:
