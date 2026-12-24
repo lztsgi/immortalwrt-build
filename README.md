@@ -50,9 +50,9 @@ Rockchip RK3566 双网口主路由固件，默认使用官方最新稳定版 Ima
 
 ## 三、斐讯 N1
 
-Amlogic S905D 单网口旁路网关固件（默认 `br-lan` 从上层 DHCP 获取地址、关闭本机 DHCP、自带 `N1-2.4G` 无线 AP，支持晶晨宝盒更新）。
+Amlogic S905D 单网口旁路网关固件，使用 ImmortalWrt 25.12 最新正式版的官方 ImageBuilder 构建，默认预装 Nikki 和 Mihomo 正式版。 `br-lan` 从上层 DHCP 获取地址、关闭本机 DHCP、自带 `N1-2.4G` 无线 AP，支持晶晨宝盒更新。
 
-- [N1 设备说明](amlogic/n1/README.md) · [构建配置](amlogic/n1/.config) · [构建工作流](.github/workflows/N1.yml)
+- [N1 设备说明](amlogic/n1/README.md) · [包清单](amlogic/n1/.config) · [构建工作流](.github/workflows/N1.yml)
 
 ---
 
