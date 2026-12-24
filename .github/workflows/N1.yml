@@ -85,7 +85,7 @@ jobs:
     - name: Select N1 rootfs
       run: |
         shopt -s nullglob
-        roots=(openwrt/bin/targets/armsr/armv8/*-rootfs.tar.gz)
+        roots=(openwrt/bin/targets/armsr/armv8/*-armsr-armv8-generic-targz-rootfs.tar.gz)
         if (( ${#roots[@]} != 1 )); then
           echo "::error::Expected one N1 rootfs, found ${#roots[@]}"
           exit 1
