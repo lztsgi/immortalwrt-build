@@ -48,6 +48,10 @@ mapfile -t packages < <(sed -nE 's/^CONFIG_PACKAGE_(.+)=y$/\1/p; s/^CONFIG_PACKA
 packages+=(-ppp-mod-pppoe -luci-app-attendedsysupgrade -luci-i18n-attendedsysupgrade-zh-cn
            luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn luci-i18n-package-manager-zh-cn
            luci-theme-bootstrap luci-i18n-amlogic-zh-cn)
+if [[ ${NIKKI_ENABLED:-1} == 1 ]]; then
+    "$GITHUB_WORKSPACE/rockchip/r3s/feeds/nikki.sh" "${RELEASE_TAG#v}" "$PWD" "$PWD/overlay"
+    packages+=(nikki luci-app-nikki luci-i18n-nikki-zh-cn mihomo-meta -mihomo-alpha)
+fi
 make image PROFILE=generic PACKAGES="${packages[*]} luci~$version" FILES="$PWD/overlay"
 
 awk '$2 == "-" {print $1}' bin/targets/armsr/armv8/*.manifest > installed.txt

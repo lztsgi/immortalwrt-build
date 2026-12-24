@@ -1,2 +1,4 @@
 # 清空清单或注释所有软件包即可停用 Nikki 软件源。
+# 跟随 Nikki 软件源中的 Mihomo 正式版。
+mihomo-meta
 luci-i18n-nikki-zh-cn

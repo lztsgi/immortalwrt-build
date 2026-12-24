@@ -18,6 +18,7 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   REPO_URL: https://github.com/immortalwrt/immortalwrt
   TZ: Asia/Shanghai
+  NIKKI_ENABLED: ${{ vars.NIKKI_ENABLED || '1' }}
 
 jobs:
   build:

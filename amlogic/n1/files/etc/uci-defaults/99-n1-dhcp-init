@@ -2,6 +2,28 @@
 
 [ "$(uci -q get network.globals.n1_factory_init)" = "1" ] || exit 0
 
+mac=$(cat /sys/class/net/eth0/address 2>/dev/null)
+if ! printf '%s\n' "$mac" | grep -Eq '^[[:xdigit:]][02468aAcCeE](:[[:xdigit:]]{2}){5}$' ||
+   [ -z "$(printf '%s' "$mac" | tr -d '0:')" ]; then
+    mac=
+    serial=$(tr -d '\0\r\n ' 2>/dev/null < /proc/device-tree/serial-number)
+    if [ -z "$serial" ]; then
+        serial=$(awk -F: '/^Serial[[:space:]]*:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' /proc/cpuinfo)
+    fi
+    if [ -n "$serial" ]; then
+        mac=$(printf '%s' "$serial" | sha256sum | sed -E 's/^(..)(..)(..)(..)(..).*/02:\1:\2:\3:\4:\5/')
+    fi
+fi
+if [ -n "$mac" ]; then
+    bridge=$(uci -q show network | sed -n "s/^\(network\.[^.]*\)\.name='br-lan'$/\1/p")
+    [ -n "$bridge" ] || exit 1
+    uci set "$bridge.macaddr=$mac" || exit 1
+fi
+
+uci set 'firewall.@defaults[0].flow_offloading=0' || exit 1
+uci set 'firewall.@defaults[0].flow_offloading_hw=0' || exit 1
+uci commit firewall || exit 1
+
 uci set 'dhcp.@dnsmasq[0].localuse=0' || exit 1
 uci set dhcp.lan.ignore='1' || exit 1
 uci set dhcp.lan.dhcpv6='disabled' || exit 1
