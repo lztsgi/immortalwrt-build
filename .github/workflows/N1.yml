@@ -130,12 +130,27 @@ jobs:
         echo -e "$(nproc) thread compile"
         make -j$(( $(nproc) + 1 )) || make -j1 V=s
 
+    - name: Select N1 rootfs
+      run: |
+        DIR=openwrt/bin/targets/armsr/armv8
+        ls -lh "$DIR"/*rootfs.tar.gz
+        for ROOTFS_FILE in "$DIR"/*-generic-rootfs.tar.gz "$DIR"/*-armsr-armv8-rootfs.tar.gz "$DIR"/*rootfs.tar.gz; do
+          [[ "$ROOTFS_FILE" =~ ^[a-zA-Z0-9_./+-]+$ ]] || continue
+          [ -f "$ROOTFS_FILE" ] && [ -s "$ROOTFS_FILE" ] || continue
+          [ "$(stat -c %s "$ROOTFS_FILE")" -ge 10485760 ] || continue
+          tar -tzf "$ROOTFS_FILE" >/dev/null || continue
+          echo "OPENWRT_ROOTFS=$ROOTFS_FILE" >> "$GITHUB_ENV"
+          exit 0
+        done
+        echo "::error::No valid N1 rootfs found"
+        exit 1
+
     - name: Package N1 firmware
       uses: unifreq/openwrt_packit@master
       env:
         # 这里传入 armsr/armv8 产出的 rootfs 包
         # openwrt_packit 脚本兼容使用 OPENWRT_ARMVIRT 这个旧变量名
-        OPENWRT_ARMVIRT: openwrt/bin/targets/armsr/armv8/*rootfs.tar.gz
+        OPENWRT_ARMVIRT: ${{ env.OPENWRT_ROOTFS }}
 
         # ophub/kernel 后，普通盒子会走 flippy 内核下载链路
         # breakingbadboy/OpenWrt 是 stable 分支
