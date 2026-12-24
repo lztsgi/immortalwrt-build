@@ -57,7 +57,5 @@ Amlogic S905D 单网口旁路网关固件（默认 `br-lan` 从上层 DHCP 获�
 ---
 
 ## 参考与致谢
-
-- 原始上游仓库：[nantayo/N1-OpenWrt](https://github.com/nantayo/N1-OpenWrt)
 - 固件源码与 ImageBuilder：[immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)
 - Nikki 透明代理与签名源：[nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)
