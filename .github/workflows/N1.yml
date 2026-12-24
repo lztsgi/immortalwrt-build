@@ -9,8 +9,8 @@ on:
         default: 'false'
         type: choice
         options:
-          - true
-          - false
+          - 'true'
+          - 'false'
   schedule:
     - cron: "0 0 10,26 * *" # 每月 10 号、26 号自动构建
 
@@ -22,36 +22,26 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
     permissions:
       contents: write
 
     steps:
     - name: Checkout
-      uses: actions/checkout@main
-
-    - name: Free up space
-      uses: jlumbroso/free-disk-space@main
-      with:
-        tool-cache: true
-        android: true
-        dotnet: true
-        haskell: true
-        large-packages: true
-        docker-images: true
-        swap-storage: true
+      uses: actions/checkout@v4
 
     - name: Initialize environment
       env:
         DEBIAN_FRONTEND: noninteractive
       run: |
-        # Ubuntu 24.04 官方源中的 OpenWrt 编译依赖及 N1 镜像打包工具（内置重试以应对上游源临时 503）
+        # Ubuntu 24.04 官方源中的 ImageBuilder 依赖及 N1 镜像打包工具（内置重试以应对上游源临时 503）
         for i in 1 2 3; do
           if sudo -E apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -qq update > /dev/null && \
             sudo -E apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -qq install -y \
-              build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
-              gettext git libelf-dev libncurses-dev libssl-dev zlib1g-dev \
-              python3-dev python3-filelock python3-pyelftools python3-setuptools \
-              rsync swig file wget curl zip unzip gzip tar xz-utils p7zip-full \
+              build-essential gawk git libncurses-dev zlib1g-dev python3 patch \
+              rsync file wget curl zip unzip gzip tar xz-utils p7zip-full \
               btrfs-progs dosfstools e2fsprogs uuid-runtime parted util-linux \
               pigz zstd jq cpio squashfs-tools gdisk fdisk kmod \
               libarchive-tools device-tree-compiler u-boot-tools > /dev/null; then
@@ -64,14 +54,8 @@ jobs:
           echo "apt-get failed (attempt $i/3), retrying in 15s..." >&2
           sleep 15
         done
-        sudo -E apt-get -qq autoremove --purge > /dev/null
-        sudo -E apt-get -qq clean > /dev/null
-        sudo timedatectl set-timezone "$TZ"
-        sudo mkdir -p /workdir
-        sudo chown $USER:$GROUPS /workdir
 
-    - name: Clone source code
-      working-directory: /workdir
+    - name: Download official armsr/armv8 ImageBuilder
       run: |
         RELEASE_TAG=$(git ls-remote --tags --refs "$REPO_URL" 'v25.12.*' |
           sed 's|.*refs/tags/||' | grep -E '^v25\.12\.[0-9]+$' | sort -V | tail -n 1)
@@ -80,70 +64,37 @@ jobs:
           exit 1
         fi
         echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
-        git clone --branch "$RELEASE_TAG" "$REPO_URL" --single-branch --depth=1 openwrt
-        ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
-        echo "FILE_DATE=$(date +"%Y%m%d")" >> $GITHUB_ENV
-
-    - name: Update & Install feeds
-      run: |
-        chmod +x amlogic/n1/diy/diy.sh
-        cd openwrt
-        ./scripts/feeds update -a
-        $GITHUB_WORKSPACE/amlogic/n1/diy/diy.sh
-        ./scripts/feeds update -a
-        ./scripts/feeds install -a
-
-    - name: Load N1 custom config
-      run: |
-        rm -rf openwrt/files openwrt/.config
-        mv amlogic/n1/files amlogic/n1/.config openwrt/
-
-        # 动态生成开机静音脚本，调低 Cron 日志级别
-        mkdir -p openwrt/files/etc/uci-defaults
-        cat << 'EOF' > openwrt/files/etc/uci-defaults/99-mute-cron
-        #!/bin/sh
-        # 将 Cron 日志级别设为 9 (Error)，屏蔽常规 started 提示
-        if [ -z "$(uci -q get 'system.@system[0].cronloglevel')" ]; then
-            uci set 'system.@system[0].cronloglevel=9'
-            uci commit system
-            /etc/init.d/cron restart
-        fi
-        exit 0
-        EOF
-        chmod +x openwrt/files/etc/uci-defaults/99-mute-cron
+        echo "FILE_DATE=$(date +%Y%m%d)" >> "$GITHUB_ENV"
+        version=${RELEASE_TAG#v}
+        base="https://downloads.immortalwrt.org/releases/$version/targets/armsr/armv8"
+        archive="immortalwrt-imagebuilder-$version-armsr-armv8.Linux-x86_64.tar.zst"
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 3 "$base/sha256sums" -o sha256sums
+        curl -fsSL --retry 3 "$base/$archive" -o "$archive"
+        awk -v f="$archive" '$2 == f || $2 == "*" f' sha256sums | sha256sum --strict -c -
+        mkdir "$GITHUB_WORKSPACE/openwrt"
+        tar --zstd -xf "$archive" --strip-components=1 -C "$GITHUB_WORKSPACE/openwrt"
 
     - name: SSH connect to Actions
       uses: P3TERX/ssh2actions@main
       if: github.event.inputs.ssh == 'true'
 
-    - name: Download package
-      working-directory: ./openwrt
-      run: |
-        make defconfig
-        make download -j$(( $(nproc) * 2 ))
-        find dl -size -1k -exec rm -f {} \;
-
-    - name: Compile N1 firmware
-      run: |
-        chmod -R 755 openwrt
-        cd openwrt
-        echo -e "$(nproc) thread compile"
-        make -j$(( $(nproc) + 1 )) || make -j1 V=s
+    - name: Build and verify N1 rootfs
+      run: bash amlogic/n1/diy/diy.sh
 
     - name: Select N1 rootfs
       run: |
-        DIR=openwrt/bin/targets/armsr/armv8
-        ls -lh "$DIR"/*rootfs.tar.gz
-        for ROOTFS_FILE in "$DIR"/*-generic-rootfs.tar.gz "$DIR"/*-armsr-armv8-rootfs.tar.gz "$DIR"/*rootfs.tar.gz; do
-          [[ "$ROOTFS_FILE" =~ ^[a-zA-Z0-9_./+-]+$ ]] || continue
-          [ -f "$ROOTFS_FILE" ] && [ -s "$ROOTFS_FILE" ] || continue
-          [ "$(stat -c %s "$ROOTFS_FILE")" -ge 10485760 ] || continue
-          tar -tzf "$ROOTFS_FILE" >/dev/null || continue
-          echo "OPENWRT_ROOTFS=$ROOTFS_FILE" >> "$GITHUB_ENV"
-          exit 0
-        done
-        echo "::error::No valid N1 rootfs found"
-        exit 1
+        shopt -s nullglob
+        roots=(openwrt/bin/targets/armsr/armv8/*-rootfs.tar.gz)
+        if (( ${#roots[@]} != 1 )); then
+          echo "::error::Expected one N1 rootfs, found ${#roots[@]}"
+          exit 1
+        fi
+        ROOTFS_FILE=${roots[0]}
+        [[ "$ROOTFS_FILE" =~ ^[a-zA-Z0-9_./+-]+$ && -f "$ROOTFS_FILE" ]]
+        [[ $(stat -c %s "$ROOTFS_FILE") -ge 10485760 ]]
+        tar -tzf "$ROOTFS_FILE" >/dev/null
+        echo "OPENWRT_ROOTFS=$ROOTFS_FILE" >> "$GITHUB_ENV"
 
     - name: Package N1 firmware
       uses: unifreq/openwrt_packit@master
@@ -184,7 +135,8 @@ jobs:
       uses: softprops/action-gh-release@master
       with:
         tag_name: N1_OpenWrt_${{ env.FILE_DATE }}
-        files: ${{ env.PACKAGED_OUTPUTPATH }}/*.img.*
+        fail_on_unmatched_files: true
+        files: ${{ env.PACKAGED_OUTPUTPATH }}/*.img.xz
         body: |
           首次使用建议全新刷写
           * 基本信息
