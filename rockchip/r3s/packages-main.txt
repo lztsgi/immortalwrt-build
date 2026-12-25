@@ -34,6 +34,7 @@ kmod-nfnetlink
 kmod-nf-conntrack-netlink
 kmod-nf-tproxy
 kmod-nft-core
+kmod-nft-queue
 kmod-nft-socket
 kmod-nft-tproxy
 kmod-nft-compat
