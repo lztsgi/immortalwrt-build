@@ -115,6 +115,8 @@ kmod-sched-fq-pie
 kmod-ifb
 
 # LuCI 中文语言包与应用（Samba4 / Dockerman 留待装机后按需 apk add）
+luci-i18n-argon-config-zh-cn
+luci-i18n-ttyd-zh-cn
 luci-i18n-base-zh-cn
 luci-i18n-firewall-zh-cn
 luci-i18n-package-manager-zh-cn
