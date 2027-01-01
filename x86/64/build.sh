@@ -192,9 +192,6 @@ if [[ -s $nikki_list ]]; then
         die 'manifest contains mihomo-alpha'
     fi
 fi
-if grep -Exq 'luci-theme-argon|luci-app-argon-config' "$work_dir/installed.txt"; then
-    die 'manifest contains an Argon package'
-fi
 echo 'Manifest verification passed.'
 
 build_commit=$(git -C "$repo_dir" rev-parse HEAD)

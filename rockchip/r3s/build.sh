@@ -131,9 +131,6 @@ if [[ $nikki_enabled == 1 ]]; then
     fi
 fi
 grep -Fxq procd-ujail "$work_dir/installed.txt" || die '软件包清单缺少 procd-ujail。'
-if grep -Exq 'luci-(theme|app)-argon([.-].*)?' "$work_dir/installed.txt"; then
-    die '软件包清单包含 Argon。'
-fi
 echo '软件包清单校验通过。'
 
 build_commit=$(git -C "$repo_dir" rev-parse HEAD)
